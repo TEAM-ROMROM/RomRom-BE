@@ -7,6 +7,7 @@ import com.google.firebase.auth.FirebaseToken;
 import com.romrom.auth.dto.AuthRequest;
 import com.romrom.auth.dto.AuthResponse;
 import com.romrom.auth.dto.CustomUserDetails;
+import com.romrom.auth.dto.LoginIdentity;
 import com.romrom.auth.dto.LoginRequest;
 import com.romrom.auth.jwt.JwtUtil;
 import com.romrom.common.constant.AccountStatus;
@@ -52,21 +53,17 @@ public class AuthService {
    * Firebase 통합 로그인: 토큰 검증 > 회원 조회·생성 > 플랫폼 검사 > 정지 확인(만료 시 자동 해제) > JWT 발급
    * 회원 저장·정지 해제는 한 트랜잭션 (부분 반영 방지)
    *
-   * @param request firebaseIdToken, providerId, profile, client
+   * @param request firebaseIdToken, profile, client (providerId·email은 신원 판단에 미사용)
    */
   @Transactional
   public AuthResponse login(LoginRequest request) {
-    FirebaseToken firebaseToken = verifyFirebaseToken(request);
+    LoginIdentity identity = LoginIdentityResolver.resolve(verifyFirebaseToken(request));
+    SocialPlatform socialPlatform = identity.socialPlatform();
+    log.debug("Firebase 로그인 시도: email={}, platform={}", LogMaskUtil.maskEmail(identity.verifiedEmail()), socialPlatform);
 
-    String email = resolveLoginEmail(firebaseToken, request);
-    SocialPlatform socialPlatform = mapProviderIdToSocialPlatform(request.getProviderId());
-    log.debug("Firebase 로그인 시도: email={}, providerId={}, platform={}", LogMaskUtil.maskEmail(email), request.getProviderId(), socialPlatform);
-
-    // 카카오만 firebaseUid 사용 (이메일 미동의 회원 식별)
-    String kakaoFirebaseUid = socialPlatform == SocialPlatform.KAKAO ? firebaseToken.getUid() : null;
-    Member member = findExistingMember(socialPlatform, email, kakaoFirebaseUid)
-        .map(existingMember -> prepareExistingMemberLogin(existingMember, socialPlatform, kakaoFirebaseUid))
-        .orElseGet(() -> buildNewMember(email, kakaoFirebaseUid, socialPlatform, request));
+    Member member = findExistingMember(identity)
+        .map(existingMember -> prepareExistingMemberLogin(existingMember, identity))
+        .orElseGet(() -> buildNewMember(identity, request));
     memberRepository.save(member);
 
     // 정지 계정: 기간 만료면 자동 해제, 아니면 토큰 없이 정지 정보 반환
@@ -93,33 +90,30 @@ public class AuthService {
   }
 
   /**
-   * 로그인 email 결정: Firebase 토큰 > request.email > profile.email (카카오 Custom Token은 토큰에 email 없음)
+   * 기존 회원 조회: 카카오 식별자 > 인증된 이메일 (미인증 이메일의 회원이 있으면 중복 생성 차단)
    */
-  private String resolveLoginEmail(FirebaseToken firebaseToken, LoginRequest request) {
-    if (firebaseToken.getEmail() != null) {
-      return firebaseToken.getEmail();
+  private Optional<Member> findExistingMember(LoginIdentity identity) {
+    for (String firebaseUid : identity.firebaseUidCandidates()) {
+      Optional<Member> memberFoundByUid = memberRepository.findByFirebaseUid(firebaseUid);
+      if (memberFoundByUid.isPresent()) {
+        return memberFoundByUid;
+      }
     }
-    if (request.getEmail() != null) {
-      return request.getEmail();
+    if (identity.verifiedEmail() != null) {
+      return memberRepository.findByEmail(identity.verifiedEmail());
     }
-    return request.getProfile() != null ? request.getProfile().getEmail() : null;
+    if (identity.unverifiedEmail() != null && memberRepository.findByEmail(identity.unverifiedEmail()).isPresent()) {
+      log.warn("[auth login] rejected 400 : unverified email belongs to a member, platform={}", identity.socialPlatform());
+      throw new CustomException(ErrorCode.INVALID_SOCIAL_MEMBER_INFO);
+    }
+    return Optional.empty();
   }
 
   /**
-   * 기존 회원 조회: email 우선, 카카오는 email 없거나 미조회 시 firebaseUid로 재조회
+   * 기존 회원 로그인 준비: 플랫폼 일치 검사 > (카카오) 식별자 연결·빈 이메일 채움 > 첫 로그인 해제
    */
-  private Optional<Member> findExistingMember(SocialPlatform socialPlatform, String email, String kakaoFirebaseUid) {
-    if (socialPlatform != SocialPlatform.KAKAO) {
-      return memberRepository.findByEmail(email);
-    }
-    Optional<Member> memberFoundByEmail = (email != null) ? memberRepository.findByEmail(email) : Optional.empty();
-    return memberFoundByEmail.isPresent() ? memberFoundByEmail : memberRepository.findByFirebaseUid(kakaoFirebaseUid);
-  }
-
-  /**
-   * 기존 회원 로그인 준비: 소셜 플랫폼 일치 검사 > (카카오) firebaseUid 최초 세팅 > 첫 로그인 해제
-   */
-  private Member prepareExistingMemberLogin(Member existingMember, SocialPlatform socialPlatform, String kakaoFirebaseUid) {
+  private Member prepareExistingMemberLogin(Member existingMember, LoginIdentity identity) {
+    SocialPlatform socialPlatform = identity.socialPlatform();
     if (existingMember.getSocialPlatform() != socialPlatform) {
       // 360 뷰: 소셜 플랫폼 불일치로 로그인 실패 기록
       loginHistoryService.recordFromCurrentRequest(
@@ -127,24 +121,58 @@ public class AuthService {
           "EmailAlreadyRegistered: existing=" + existingMember.getSocialPlatform());
       throw new EmailAlreadyRegisteredException(existingMember.getSocialPlatform());
     }
-    // oidc.kakao > custom token 전환 회원
-    if (kakaoFirebaseUid != null && existingMember.getFirebaseUid() == null) {
-      existingMember.setFirebaseUid(kakaoFirebaseUid);
+    if (socialPlatform == SocialPlatform.KAKAO) {
+      linkKakaoFirebaseUid(existingMember, identity);
+      fillEmptyEmail(existingMember, identity);
     }
     existingMember.setIsFirstLogin(false);
     return existingMember;
   }
 
+  // 식별자가 다르면 이메일로 찾은 회원 > 앱 확인이 된 경우만 연결
+  private void linkKakaoFirebaseUid(Member existingMember, LoginIdentity identity) {
+    String storedFirebaseUid = existingMember.getFirebaseUid();
+    if (storedFirebaseUid != null && identity.firebaseUidCandidates().contains(storedFirebaseUid)) {
+      existingMember.setFirebaseUid(identity.kakaoFirebaseUid());
+      return;
+    }
+    if (!identity.canLinkByEmail()) {
+      log.warn("[auth login] rejected 409 : kakao app not verified, email link skipped memberId={}",
+          existingMember.getMemberId());
+      throw new EmailAlreadyRegisteredException(SocialPlatform.KAKAO);
+    }
+    if (storedFirebaseUid != null) {
+      log.warn("[auth login] kakao uid replaced by verified email : memberId={}", existingMember.getMemberId());
+    }
+    existingMember.setFirebaseUid(identity.kakaoFirebaseUid());
+  }
+
+  // 저장된 이메일은 덮어쓰지 않음 (이메일 = JWT 식별자·회원 연결 키)
+  private void fillEmptyEmail(Member existingMember, LoginIdentity identity) {
+    String verifiedEmail = identity.verifiedEmail();
+    if (verifiedEmail == null) {
+      return;
+    }
+    if (existingMember.getEmail() == null) {
+      if (identity.canLinkByEmail() && memberRepository.findByEmail(verifiedEmail).isEmpty()) {
+        existingMember.setEmail(verifiedEmail);
+      }
+      return;
+    }
+    if (!existingMember.getEmail().equalsIgnoreCase(verifiedEmail)) {
+      log.warn("[auth login] stored email differs from verified kakao email : memberId={}", existingMember.getMemberId());
+    }
+  }
+
   /**
    * 신규 회원 생성 (firebaseUid는 카카오만, 그 외 null)
    */
-  private Member buildNewMember(String email, String kakaoFirebaseUid, SocialPlatform socialPlatform,
-      LoginRequest request) {
+  private Member buildNewMember(LoginIdentity identity, LoginRequest request) {
     return Member.builder()
-        .email(email)
-        .firebaseUid(kakaoFirebaseUid)
+        .email(identity.verifiedEmail())
+        .firebaseUid(identity.kakaoFirebaseUid())
         .nickname(suhRandomKit.nicknameWithNumber())
-        .socialPlatform(socialPlatform)
+        .socialPlatform(identity.socialPlatform())
         .profileUrl(request.getProfile() != null ? request.getProfile().getPhotoUrl() : null)
         .role(Role.ROLE_USER)
         .accountStatus(AccountStatus.ACTIVE_ACCOUNT)
@@ -235,24 +263,6 @@ public class AuthService {
         .isMarketingInfoAgreed(member.getIsMarketingInfoAgreed())
         .isRequiredTermsAgreed(member.getIsRequiredTermsAgreed())
         .build();
-  }
-
-  /**
-   * Firebase providerId를 SocialPlatform enum으로 변환
-   *
-   * @param providerId Firebase 소셜 로그인 제공자 ID
-   * @return SocialPlatform
-   */
-  private SocialPlatform mapProviderIdToSocialPlatform(String providerId) {
-    if (providerId == null) {
-      throw new CustomException(ErrorCode.INVALID_SOCIAL_PLATFORM);
-    }
-    return switch (providerId) {
-      case "google.com" -> SocialPlatform.GOOGLE;
-      case "oidc.kakao", "kakao" -> SocialPlatform.KAKAO;
-      case "apple.com" -> SocialPlatform.APPLE;
-      default -> throw new CustomException(ErrorCode.INVALID_SOCIAL_PLATFORM);
-    };
   }
 
   /**

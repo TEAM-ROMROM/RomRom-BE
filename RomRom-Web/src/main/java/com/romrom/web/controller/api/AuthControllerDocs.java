@@ -35,8 +35,8 @@ public interface AuthControllerDocs {
 
       ## 요청 파라미터 (LoginRequest)
       - **`firebaseIdToken`**: Flutter Firebase Authentication에서 발급된 ID Token
-      - **`providerId`**: 소셜 로그인 제공자 ID (google.com, apple.com, oidc.kakao, kakao)
-      - **`email`**: 카카오 로그인 시 이메일 (Firebase Custom Token 로그인의 경우 Firebase ID Token에 email이 없으므로 필수)
+      - **`providerId`**: 보내도 서버에서 미사용 (플랫폼은 검증된 토큰의 sign-in provider로 결정)
+      - **`email`**: 보내도 서버에서 미사용
       - **`profile.email`**: 소셜 로그인 이메일 (서버에서 미사용)
       - **`profile.displayName`**: 소셜 로그인 닉네임 (서버에서 미사용, 랜덤 생성)
       - **`profile.photoUrl`**: 소셜 로그인 프로필 이미지 URL
@@ -56,8 +56,8 @@ public interface AuthControllerDocs {
       - **`isRequiredTermsAgreed`**: 필수 이용약관 동의 여부
 
       ## 특이사항
-      - Google/Apple: email은 Firebase 토큰에서 직접 추출 (클라이언트 `email` 필드 무시)
-      - Kakao: Firebase Custom Token 로그인이므로 Firebase ID Token에 email이 없음 → 클라이언트가 `email` 필드로 전달 필요
+      - Google/Apple: Firebase 토큰의 인증된 email만 사용
+      - Kakao: 토큰 발급 때 서버가 카카오에 확인해 넣은 값만 사용 (요청 email 미사용)
       - 닉네임은 서버에서 랜덤으로 생성합니다
 
       ## 에러코드
@@ -148,7 +148,7 @@ public interface AuthControllerDocs {
 
       ## 요청 파라미터 (KakaoFirebaseTokenRequest)
       - **`accessToken`**: 카카오 SDK에서 발급된 accessToken
-      - **`email`**: 카카오 계정 email (nullable, 기존 카카오 회원 매칭 보조용)
+      - **`email`**: 보내도 서버에서 미사용
 
       ## 반환값 (KakaoFirebaseTokenResponse)
       - **`customToken`**: Firebase signInWithCustomToken()에 사용할 Custom Token
@@ -156,9 +156,7 @@ public interface AuthControllerDocs {
       ## 동작 설명
       - 카카오 accessToken으로 카카오 사용자 정보(/v2/user/me)를 조회합니다
       - kakao:{카카오회원번호} 형식의 Firebase UID로 Custom Token을 발급합니다
-      - 기존 카카오 회원(oidc.kakao 방식 포함)의 firebaseUid를 미리 세팅하여 /login 2차 조회가 성공하도록 준비합니다
-        - 1순위: firebaseUid로 기존 회원 조회 (이미 Custom Token 방식 사용 중인 회원)
-        - 2순위: email로 기존 카카오 회원 조회 (oidc.kakao → Custom Token 방식 전환)
+      - 카카오 토큰의 발급 앱을 확인하고, 유효·인증된 카카오 email만 서버 claim에 기록합니다 (회원 조회·변경은 /login)
       - 발급된 Custom Token은 FE에서 Firebase signInWithCustomToken() 호출에 사용됩니다
 
       ## 에러코드
@@ -167,7 +165,6 @@ public interface AuthControllerDocs {
       - **`KAKAO_API_ERROR`**: 카카오 사용자 정보 조회에 실패하였습니다.
       - **`INVALID_SOCIAL_MEMBER_INFO`**: 카카오 회원 ID를 가져올 수 없습니다.
       - **`FIREBASE_CUSTOM_TOKEN_ISSUE_FAILED`**: Firebase Custom Token 발급에 실패하였습니다.
-      - **`EMAIL_ALREADY_REGISTERED`**: 동일 이메일로 다른 소셜 플랫폼 계정이 이미 존재합니다.
       """
   )
   ResponseEntity<KakaoFirebaseTokenResponse> issueKakaoFirebaseToken(KakaoFirebaseTokenRequest request);
