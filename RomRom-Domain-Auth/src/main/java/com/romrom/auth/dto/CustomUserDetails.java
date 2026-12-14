@@ -2,6 +2,7 @@ package com.romrom.auth.dto;
 
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
+import com.romrom.common.privacy.ViewerPrincipal;
 import com.romrom.member.entity.Member;
 import java.security.Principal;
 import java.time.LocalDateTime;
@@ -17,7 +18,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 @Getter
 @Slf4j
-public class CustomUserDetails implements UserDetails, Principal {
+public class CustomUserDetails implements UserDetails, Principal, ViewerPrincipal {
 
   private final Member member;
   private LocalDateTime expiresAt;
