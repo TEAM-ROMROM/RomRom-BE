@@ -72,6 +72,11 @@ spring:
     pathmatch:
       matching-strategy: ant_path_matcher
 
+# 카카오 개발자 콘솔의 숫자 앱 ID (비밀 아님). 값은 아래 기본값 자리에 기입, 환경 변수 KAKAO_APP_ID로 덮어쓰기
+# 비어 있으면 발급 앱 확인 생략, 이메일로 기존 회원 연결 안 함
+kakao:
+  app-id: ${KAKAO_APP_ID:}
+
 springdoc:
   servers:
     - url: https://api.romrom.suhsaechan.kr
