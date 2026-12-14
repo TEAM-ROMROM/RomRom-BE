@@ -152,17 +152,11 @@ public class ChatActionRecommendationService {
 
   // 특정 사용자 1명 추천 계산 > 사용자 전용 웹소켓 채널 전송
   private void sendRecommendationToMember(ChatRoom room, UUID memberId, List<ChatMessage> recentMessages) {
-    String targetEmail = resolveMemberEmail(room, memberId);
-    if (targetEmail == null) {
-      log.warn("채팅 추천 대상 회원 이메일을 찾을 수 없습니다. roomId={}, memberId={}", room.getChatRoomId(), memberId);
-      return;
-    }
-
     ChatActionRecommendationPayload payload = recommendForViewer(room, memberId, recentMessages);
     if (payload == null) {
       return;
     }
-    chatWebSocketService.sendRecommendationEvent(targetEmail, payload);
+    chatWebSocketService.sendRecommendationEvent(memberId.toString(), payload); // STOMP principal = memberId
   }
 
   // LLM 추천 요청: 호출 쿨다운 점유 > 요청 조립 > 호출 > 응답 해석 (실패 시 null)
@@ -221,17 +215,6 @@ public class ChatActionRecommendationService {
   // LLM 반환 action 최종 검증 (NONE 또는 허용 집합 포함)
   private boolean isAllowed(ChatRecommendedAction action, Set<ChatRecommendedAction> allowedActions) {
     return action == ChatRecommendedAction.NONE || allowedActions.contains(action);
-  }
-
-  // 채팅방 참여자 UUID > 웹소켓 전송용 이메일 (참여자 아니면 null)
-  private String resolveMemberEmail(ChatRoom room, UUID memberId) {
-    if (room.getTradeReceiver().getMemberId().equals(memberId)) {
-      return room.getTradeReceiver().getEmail();
-    }
-    if (room.getTradeSender().getMemberId().equals(memberId)) {
-      return room.getTradeSender().getEmail();
-    }
-    return null;
   }
 
   // 추천 payload 생성 (NONE·null 액션은 none payload)

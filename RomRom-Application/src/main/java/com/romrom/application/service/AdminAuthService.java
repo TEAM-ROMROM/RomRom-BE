@@ -86,12 +86,9 @@ public class AdminAuthService {
     public void logout(String refreshToken) {
         log.info("관리자 로그아웃 시도");
 
-        String username = jwtUtil.getUsername(refreshToken);
-        Member adminMember = memberRepository.findByEmail(username)
-            .orElseThrow(() -> {
-                log.error("로그아웃 실패 - 회원을 찾을 수 없음: {}", username);
-                return new CustomException(ErrorCode.MEMBER_NOT_FOUND);
-            });
+        CustomUserDetails customUserDetails = (CustomUserDetails) jwtUtil.getAuthentication(refreshToken).getPrincipal();
+        Member adminMember = customUserDetails.getMember();
+        String username = customUserDetails.getUsername();
 
         String refreshTokenKey = REFRESH_KEY_PREFIX + adminMember.getMemberId();
         jwtUtil.deactivateToken(refreshToken, refreshTokenKey);

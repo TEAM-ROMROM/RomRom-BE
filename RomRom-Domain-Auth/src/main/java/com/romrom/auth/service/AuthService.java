@@ -238,8 +238,9 @@ public class AuthService {
    */
   private AuthResponse issueLoginTokens(Member member, SocialPlatform socialPlatform) {
     CustomUserDetails customUserDetails = new CustomUserDetails(member);
-    String accessToken = jwtUtil.createAccessToken(customUserDetails);
-    String refreshToken = jwtUtil.createRefreshToken(customUserDetails);
+    String sessionId = jwtUtil.newSessionId();
+    String accessToken = jwtUtil.createAccessToken(customUserDetails, sessionId);
+    String refreshToken = jwtUtil.createRefreshToken(customUserDetails, sessionId);
     log.debug("로그인 성공: memberId={}", customUserDetails.getMemberId());
 
     redisTemplate.opsForValue().set(
@@ -283,28 +284,19 @@ public class AuthService {
       throw new CustomException(ErrorCode.REFRESH_TOKEN_NOT_FOUND);
     }
 
-    try {
-      if (!jwtUtil.validateToken(refreshToken)) {
-        log.warn("유효하지 않은 refreshToken 입니다.");
-        throw new CustomException(ErrorCode.INVALID_REFRESH_TOKEN);
-      }
-    } catch (ExpiredJwtException e) { // #81 : 리프레시 토큰 만료시 400 에러 반환
-      log.warn("만료된 refreshToken 입니다: {}", e.getMessage());
-      throw new CustomException(ErrorCode.EXPIRED_REFRESH_TOKEN);
-    }
-
-    CustomUserDetails customUserDetails = (CustomUserDetails) jwtUtil
-        .getAuthentication(refreshToken).getPrincipal();
-    String newAccessToken = jwtUtil.createAccessToken(customUserDetails);
-    String newRefreshToken = jwtUtil.createRefreshToken(customUserDetails);
-
-    Member member = memberRepository.findByEmail(jwtUtil.getUsername(newAccessToken))
-        .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
+    // 검증 (서명, 만료, 폐기, refresh 용도)
+    CustomUserDetails customUserDetails = authenticateRefreshToken(refreshToken);
+    Member member = customUserDetails.getMember();
 
     if (member.getAccountStatus() == AccountStatus.SUSPENDED_ACCOUNT) {
       log.error("정지 계정 토큰 재발급 시도: memberId={}", member.getMemberId());
       throw new SuspendedMemberException(member.getSuspendReason(), member.getSuspendedUntil());
     }
+
+    // 재발급 (로그인 세션 유지, sid 없는 옛 토큰은 새 세션)
+    String sessionId = Optional.ofNullable(jwtUtil.getSessionId(refreshToken)).orElseGet(jwtUtil::newSessionId);
+    String newAccessToken = jwtUtil.createAccessToken(customUserDetails, sessionId);
+    String newRefreshToken = jwtUtil.createRefreshToken(customUserDetails, sessionId);
 
     // 새 RefreshToken을 Redis에 저장 (기존 RT 덮어쓰기로 자동 무효화)
     redisTemplate.opsForValue().set(
@@ -327,6 +319,30 @@ public class AuthService {
   }
 
   /**
+   * refresh 토큰 인증: 서명·만료 > 용도 > 회원·폐기 확인
+   * 폐기된 토큰은 만료로 응답 (앱이 로그인 화면으로 전환)
+   * 저장값(RT:)과는 비교 안 함: 회원당 1개라 여러 기기 회원이 로그아웃됨
+   */
+  private CustomUserDetails authenticateRefreshToken(String refreshToken) {
+    try {
+      if (!jwtUtil.validateToken(refreshToken) || !"refresh".equals(jwtUtil.getCategory(refreshToken))) {
+        log.warn("[auth reissue] rejected 401 : not a valid refresh token");
+        throw new CustomException(ErrorCode.INVALID_REFRESH_TOKEN);
+      }
+      return (CustomUserDetails) jwtUtil.getAuthentication(refreshToken).getPrincipal();
+    } catch (ExpiredJwtException e) { // #81
+      log.warn("만료된 refreshToken 입니다: {}", e.getMessage());
+      throw new CustomException(ErrorCode.EXPIRED_REFRESH_TOKEN);
+    } catch (CustomException rejected) {
+      if (rejected.getErrorCode() != ErrorCode.TOKEN_BLACKLISTED) {
+        throw rejected;
+      }
+      log.warn("[auth reissue] rejected 401 : revoked refresh token");
+      throw new CustomException(ErrorCode.EXPIRED_REFRESH_TOKEN);
+    }
+  }
+
+  /**
    * 로그아웃
    * 엑세스 토큰을 블랙리스트에 등록합니다
    * redis에 저장되어있는 리프레시토큰을 삭제합니다
@@ -338,6 +354,14 @@ public class AuthService {
 
     Member member = request.getMember();
     String accessToken = request.getAccessToken();
+
+    // 세션 폐기 (access·refresh 양쪽, 재발급으로 바뀐 토큰 포함)
+    jwtUtil.revokeSession(accessToken);
+    if (request.getRefreshToken() != null) {
+      jwtUtil.revokeSession(request.getRefreshToken());
+      // sid 없는 옛 refresh 토큰: 토큰 자체를 차단
+      jwtUtil.blacklistToken(request.getRefreshToken());
+    }
 
     String key = REFRESH_KEY_PREFIX + member.getMemberId();
     jwtUtil.deactivateToken(accessToken, key);

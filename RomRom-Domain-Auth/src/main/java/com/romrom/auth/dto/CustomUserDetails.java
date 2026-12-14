@@ -45,7 +45,8 @@ public class CustomUserDetails implements UserDetails, Principal, ViewerPrincipa
 
   @Override
   public String getUsername() {
-    return member.getEmail(); // email로 username 사용
+    // 화면·로그 표시용 (토큰 subject 아님), email 없는 회원은 memberId
+    return member.getEmail() != null ? member.getEmail() : getMemberId();
   }
 
   @Override
@@ -78,7 +79,8 @@ public class CustomUserDetails implements UserDetails, Principal, ViewerPrincipa
 
   @Override
   public String getName() {
-    return member.getEmail();
+    // STOMP 사용자 목적지 키 (email 없는 회원 포함)
+    return getMemberId();
   }
 
   public void validateExpiration() {
