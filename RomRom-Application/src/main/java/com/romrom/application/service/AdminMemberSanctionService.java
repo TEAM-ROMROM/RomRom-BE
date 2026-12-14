@@ -5,6 +5,7 @@ import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 import com.romrom.application.dto.AdminRequest;
 import com.romrom.application.dto.AdminResponse;
 import com.romrom.application.dto.BulkActionResult;
+import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.constant.ItemAdminDeleteReason;
 import com.romrom.common.constant.Role;
@@ -12,6 +13,7 @@ import com.romrom.common.constant.SanctionType;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
+import com.romrom.item.service.ItemService;
 import com.romrom.member.dto.MemberRequest;
 import com.romrom.member.entity.Member;
 import com.romrom.member.entity.mongo.SanctionHistory;
@@ -57,6 +59,9 @@ public class AdminMemberSanctionService {
   private final ChatMessageReportRepository chatMessageReportRepository;
   private final SanctionHistoryRepository sanctionHistoryRepository;
   private final RedisTemplate<String, Object> redisTemplate;
+  private final WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
+  private final ChatRoomService chatRoomService;
+  private final ItemService itemService;
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
   private final AdminItemDeletionService adminItemDeletionService;
   private final MemberService memberService;
@@ -231,7 +236,12 @@ public class AdminMemberSanctionService {
     int canceledTradeCount = tradeRequestHistoryRepository.cancelAllOngoingByMemberId(targetMemberId);
     log.info("강제탈퇴 - 진행중 거래 CANCELED 처리: memberId={}, canceledCount={}", targetMemberId, canceledTradeCount);
 
-    // 위치·카테고리 정리 + status=DELETE_ACCOUNT + email=null
+    // 본인 탈퇴와 같은 파기 (식별자 삭제 전, #881)
+    withdrawnMemberRecordPurgeService.purge(targetMember);
+    chatRoomService.deleteAllChatRoomsByMemberId(targetMemberId);
+    itemService.deleteAllRelatedItemInfoByMemberId(targetMemberId);
+
+    // 위치·카테고리·키워드 정리 + status=DELETE_ACCOUNT
     memberService.deleteMemberRelatedData(MemberRequest.builder().member(targetMember).build());
 
     // 제재 이력 (FORCE_WITHDRAW): Mongo는 JPA 롤백 대상이 아니라 정리 성공 후 기록

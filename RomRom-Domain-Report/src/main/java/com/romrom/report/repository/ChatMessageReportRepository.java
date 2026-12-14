@@ -3,6 +3,7 @@ package com.romrom.report.repository;
 import com.romrom.member.entity.Member;
 import com.romrom.report.entity.ChatMessageReport;
 import com.romrom.report.enums.ReportStatus;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -30,4 +31,6 @@ public interface ChatMessageReportRepository extends JpaRepository<ChatMessageRe
   long countByStatus(ReportStatus status);
 
   long countByTargetMember(Member targetMember);
+
+  List<ChatMessageReport> findAllByTargetMember(Member targetMember);
 }

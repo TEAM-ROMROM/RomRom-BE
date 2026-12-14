@@ -46,6 +46,7 @@ class MemberWithdrawalPolicyTest {
   @Mock private JwtUtil jwtUtil;
   @Mock private TradeRequestHistoryRepository tradeRequestHistoryRepository;
   @Mock private MemberWithdrawalHistoryRepository memberWithdrawalHistoryRepository;
+  @Mock private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
   @Mock private HttpServletRequest httpServletRequest;
   @InjectMocks private MemberApplicationService memberApplicationService;
 
@@ -63,6 +64,8 @@ class MemberWithdrawalPolicyTest {
     assertEquals(MemberWithdrawalReason.NO_WANTED_ITEMS, savedHistory.getWithdrawalReason());
     assertEquals("원하는 물건이 없어요", savedHistory.getWithdrawalReasonDetail());
     assertEquals(2, savedHistory.getCanceledTradeRequestCount());
+    assertEquals(new UUID(0L, 0L), savedHistory.getMemberId());
+    verify(withdrawnMemberRecordPurgeService).purge(request.getMember());
     verify(memberRepository).deleteByMemberId(memberId);
   }
 

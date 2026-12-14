@@ -193,6 +193,31 @@ public class Member extends BasePostgresEntity {
     this.marketingConsentRemindedAt = null;
   }
 
+  /**
+   * 탈퇴 비식별: 거래 상대 화면용 회원 ID·닉네임만 유지, 식별 정보·동의 값 삭제 (#881)
+   * 상태 값(isDeleted, accountStatus)은 탈퇴 흐름에서 별도 설정
+   */
+  public void eraseWithdrawnPersonalData() {
+    this.email = null;
+    this.firebaseUid = null;
+    this.socialPlatform = null;
+    this.profileUrl = null;
+    this.password = null;
+    this.lastActiveAt = null;
+    this.searchRadiusInMeters = null;
+    this.suspendReason = null;
+    this.suspendedAt = null;
+    this.suspendedUntil = null;
+    this.isMarketingInfoAgreed = false;
+    this.marketingConsentChangedAt = null;
+    this.marketingConsentRemindedAt = null;
+    this.isActivityNotificationAgreed = false;
+    this.isChatNotificationAgreed = false;
+    this.isContentNotificationAgreed = false;
+    this.isTradeNotificationAgreed = false;
+    this.totalLikeCount = 0;
+  }
+
   public void increaseTotalLikeCount() {
     totalLikeCount++;
   }

@@ -22,4 +22,6 @@ public interface PushCampaignOpenRepository extends JpaRepository<PushCampaignOp
   int insertIfAbsent(@Param("pushCampaignOpenId") UUID pushCampaignOpenId,
       @Param("pushCampaignId") UUID pushCampaignId, @Param("memberId") UUID memberId,
       @Param("now") LocalDateTime now);
+
+  void deleteAllByMemberId(UUID memberId);
 }

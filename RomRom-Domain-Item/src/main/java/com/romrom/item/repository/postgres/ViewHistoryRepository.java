@@ -22,4 +22,6 @@ public interface ViewHistoryRepository extends JpaRepository<ViewHistory, UUID> 
       + "WHERE viewed_date BETWEEN :startDate AND :endDate GROUP BY TO_CHAR(viewed_date, 'YYYY-MM-DD')",
       nativeQuery = true)
   List<DailyCountProjection> countDailyViews(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+
+  void deleteAllByMemberMemberId(UUID memberId);
 }

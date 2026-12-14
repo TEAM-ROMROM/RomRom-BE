@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -116,4 +117,9 @@ public interface TradeReviewRepository extends JpaRepository<TradeReview, UUID> 
 
     Long getCount();
   }
+
+  // 탈퇴 회원이 쓴 후기 한마디 삭제, 평점·태그 유지 (#881)
+  @Modifying
+  @Query("UPDATE TradeReview r SET r.reviewComment = null WHERE r.reviewerMember.memberId = :memberId")
+  void eraseReviewCommentsByReviewerId(@Param("memberId") UUID memberId);
 }

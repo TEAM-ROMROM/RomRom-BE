@@ -73,6 +73,20 @@ public class ChatMessage extends BaseMongoEntity {
     this.deletedAt = LocalDateTime.now();
   }
 
+  /**
+   * 원본 파기 (회원 탈퇴): 본문 > 삭제 문구, 사진·위치·약속 제거, 삭제 메시지로 표시 (복구 불가)
+   */
+  public void erasePermanently() {
+    this.content = DELETED_MESSAGE_PLACEHOLDER;
+    this.imageUrls = new ArrayList<>();
+    this.latitude = null;
+    this.longitude = null;
+    this.appointment = null;
+    if (this.deletedAt == null) {
+      markDeleted();
+    }
+  }
+
   public boolean hasAppointment() {
     return appointment != null;
   }

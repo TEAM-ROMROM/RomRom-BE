@@ -17,6 +17,7 @@ import static org.mockito.Mockito.when;
 
 import com.romrom.application.dto.AdminRequest;
 import com.romrom.application.dto.BulkActionResult;
+import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.constant.ItemAdminDeleteReason;
 import com.romrom.common.constant.LoginResult;
@@ -25,6 +26,7 @@ import com.romrom.common.constant.SanctionType;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
+import com.romrom.item.service.ItemService;
 import com.romrom.member.entity.Member;
 import com.romrom.member.entity.mongo.SanctionHistory;
 import com.romrom.member.repository.MemberRepository;
@@ -61,6 +63,9 @@ class AdminMemberServiceSanctionTest {
   @Mock private TradeRequestHistoryRepository tradeRequestHistoryRepository;
   @Mock private MemberService memberService;
 
+  @Mock private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
+  @Mock private ChatRoomService chatRoomService;
+  @Mock private ItemService itemService;
   @InjectMocks private AdminMemberSanctionService adminMemberSanctionService;
   @InjectMocks private AdminMemberQueryService adminMemberQueryService;
 

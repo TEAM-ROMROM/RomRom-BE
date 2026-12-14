@@ -22,4 +22,6 @@ public interface LikeHistoryRepository extends MongoRepository<LikeHistory, Stri
 
   // === Admin 360 View 전용 ===
   long countByMemberId(UUID memberId);
+
+  void deleteAllByMemberId(UUID memberId);
 }
