@@ -6,10 +6,13 @@ import com.romrom.storage.dto.CompressedImage;
 import com.romrom.storage.dto.StorageRequest;
 import com.romrom.storage.dto.StorageResponse;
 import com.romrom.storage.util.FileUtil;
+import com.romrom.storage.util.MinioUtil;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,17 +28,23 @@ public class StorageService {
   private final FtpFileServiceImpl ftpService;
   private final ImageCompressionService imageCompressionService;
   private final ThreadPoolTaskExecutor imageUploadExecutor;
+  private final ImageUploadOwnerStore imageUploadOwnerStore;
+  private final ImageDeletionGuard imageDeletionGuard;
 
   public StorageService(
       MinIoFileServiceImpl minioService,
       FtpFileServiceImpl ftpService,
       ImageCompressionService imageCompressionService,
-      @Qualifier("imageUploadExecutor") ThreadPoolTaskExecutor imageUploadExecutor
+      @Qualifier("imageUploadExecutor") ThreadPoolTaskExecutor imageUploadExecutor,
+      ImageUploadOwnerStore imageUploadOwnerStore,
+      ImageDeletionGuard imageDeletionGuard
   ) {
     this.minioService = minioService;
     this.ftpService = ftpService;
     this.imageCompressionService = imageCompressionService;
     this.imageUploadExecutor = imageUploadExecutor;
+    this.imageUploadOwnerStore = imageUploadOwnerStore;
+    this.imageDeletionGuard = imageDeletionGuard;
   }
 
   /**
@@ -60,6 +69,51 @@ public class StorageService {
         .build();
   }
 
+  /**
+   * 회원 업로드: 업로드 > 파일별 업로드 회원 기록 (저장 전 삭제의 소유 확인용)
+   */
+  public StorageResponse saveImages(StorageRequest request, UUID uploaderMemberId) {
+    StorageResponse response = saveImages(request);
+    response.getImageUrls()
+        .forEach(imageUrl -> imageUploadOwnerStore.record(FileUtil.extractFileName(imageUrl), uploaderMemberId));
+    return response;
+  }
+
+  /**
+   * 회원 삭제 요청: 전체 주소 확인 > 하나라도 권한 없으면 전체 거부 > 삭제
+   */
+  public void deleteImagesOfMember(StorageRequest request, UUID memberId) {
+    List<String> imageUrls = request.getImageUrls();
+    if (imageUrls == null || imageUrls.isEmpty()) {
+      throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
+    }
+    List<StoredImage> deletableImages = imageUrls.stream()
+        .map(imageUrl -> findStoredImage(imageUrl)
+            .filter(image -> imageDeletionGuard.canDeleteOnRequest(image.fileName(), memberId))
+            .orElseThrow(() -> {
+              log.warn("[image delete] rejected 403 : memberId={}, url={}", memberId, toLogSafeText(imageUrl));
+              return new CustomException(ErrorCode.ACCESS_DENIED);
+            }))
+        .toList();
+    deletableImages.forEach(StoredImage::delete);
+    log.info("[image delete] deleted : memberId={}, fileCount={}", memberId, deletableImages.size());
+  }
+
+  /**
+   * 회원 데이터에서 빠진 이미지 정리: 참조가 남았거나 남의 파일이면 남겨 둠
+   */
+  public void deleteUnreferencedImages(List<String> imageUrls, UUID memberId) {
+    for (String imageUrl : imageUrls) {
+      findStoredImage(imageUrl)
+          .filter(image -> imageDeletionGuard.canDeleteAfterRemoval(image.fileName(), memberId))
+          .ifPresentOrElse(StoredImage::delete,
+              () -> log.warn("[image cleanup] kept : memberId={}, url={}", memberId, toLogSafeText(imageUrl)));
+    }
+  }
+
+  /**
+   * 소유 확인 없는 삭제: 서버가 만든 주소(관리자 홈 팝업)에만 사용
+   */
   public void deleteImages(StorageRequest request) {
     List<String> imageUrls = request.getImageUrls();
 
@@ -67,6 +121,20 @@ public class StorageService {
       deleteByUrl(imageUrl);
     }
     log.debug("파일 삭제 요청 완료: fileCount={}", imageUrls.size());
+  }
+
+  private Optional<StoredImage> findStoredImage(String imageUrl) {
+    if (imageUrl == null) {
+      return Optional.empty();
+    }
+    return StoredImage.parse(minioService, imageUrl, MinioUtil.PUBLIC_IMAGES_PATH)
+        .or(() -> StoredImage.parse(ftpService, imageUrl, ftpService.uploadFolder()));
+  }
+
+  // 외부 입력 로그 정리 (제어문자 > ?, 200자 제한)
+  private String toLogSafeText(String externalText) {
+    String cleanedText = String.valueOf(externalText).replaceAll("\\p{Cntrl}", "?");
+    return cleanedText.length() > 200 ? cleanedText.substring(0, 200) : cleanedText;
   }
 
   /**

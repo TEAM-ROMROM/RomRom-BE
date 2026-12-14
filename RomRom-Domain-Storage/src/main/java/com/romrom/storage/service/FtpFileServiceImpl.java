@@ -24,6 +24,12 @@ public class FtpFileServiceImpl implements FileService {
   @Value("${file.domain}")
   private String domain;
 
+  // 업로드 폴더 (extractFilePath 결과와 같은 형식: 앞 슬래시 없음, 끝 슬래시 있음)
+  String uploadFolder() {
+    String folder = FileUtil.removeTrailingSlash(dir);
+    return (folder.startsWith("/") ? folder.substring(1) : folder) + "/";
+  }
+
   @Override
   public String uploadFile(String fileName, InputStream data, long size, String contentType) {
     String filePath = FileUtil.combineBaseAndPath(dir, fileName);

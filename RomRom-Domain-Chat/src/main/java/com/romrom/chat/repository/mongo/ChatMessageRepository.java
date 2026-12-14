@@ -1,5 +1,6 @@
 package com.romrom.chat.repository.mongo;
 
+import org.springframework.data.mongodb.repository.Query;
 import com.romrom.chat.entity.mongo.ChatMessage;
 import com.romrom.chat.entity.mongo.MessageType;
 
@@ -38,4 +39,8 @@ public interface ChatMessageRepository extends MongoRepository<ChatMessage, Stri
       "{ '$replaceRoot': { 'newRoot': '$lastMessage' } }" // 5. 루트 문서를 lastMessage로 교체
   })
   List<ChatMessage> findLatestMessageForChatRooms(List<UUID> chatRoomIds);
+
+  // 파일 삭제 권한 확인: 주소가 정규식과 일치하는 사진 메시지
+  @Query("{ 'imageUrls': { '$regex': ?0 } }")
+  List<ChatMessage> findByImageUrlsMatching(String imageUrlRegex);
 }

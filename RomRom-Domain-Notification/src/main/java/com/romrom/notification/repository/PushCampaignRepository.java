@@ -96,4 +96,7 @@ public interface PushCampaignRepository extends JpaRepository<PushCampaign, UUID
   @Transactional
   @Query("UPDATE PushCampaign p SET p.openedCount = p.openedCount + 1 WHERE p.pushCampaignId = :pushCampaignId")
   int incrementOpenedCount(@Param("pushCampaignId") UUID pushCampaignId);
+
+  // 파일 삭제 권한 확인
+  boolean existsByImageUrlEndingWith(String urlSuffix);
 }
