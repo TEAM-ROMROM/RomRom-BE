@@ -3,7 +3,6 @@ package com.romrom.application.service;
 import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 
 import com.romrom.auth.jwt.JwtUtil;
-import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.item.dto.TradeResponse;
@@ -16,7 +15,6 @@ import com.romrom.member.entity.Member;
 import com.romrom.member.entity.MemberWithdrawalHistory;
 import com.romrom.member.repository.MemberRepository;
 import com.romrom.member.repository.MemberWithdrawalHistoryRepository;
-import com.romrom.member.repository.mongo.SanctionHistoryRepository;
 import com.romrom.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -33,9 +31,7 @@ public class MemberApplicationService {
 
     private final MemberService memberService;
     private final MemberRepository memberRepository;
-    private final SanctionHistoryRepository sanctionHistoryRepository;
     private final ItemService itemService;
-    private final ChatRoomService chatRoomService;
     private final JwtUtil jwtUtil;
     private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
     private final MemberWithdrawalHistoryRepository memberWithdrawalHistoryRepository;
@@ -76,13 +72,6 @@ public class MemberApplicationService {
 
         // 1.2. Member 도메인 관련 데이터 삭제
         memberService.deleteMemberRelatedData(request);
-
-        // 1.5. SanctionHistory 삭제 (MongoDB)
-        sanctionHistoryRepository.deleteAllByMemberId(memberId);
-        log.debug("제재 이력 삭제 완료: memberId={}", memberId);
-
-        // 2. Chat 도메인 관련 데이터 삭제 (TradeRequestHistory 삭제 전에 먼저 처리)
-        chatRoomService.deleteAllChatRoomsByMemberId(memberId);
 
         // TODO : TradeRequestHistory 도메인 관련 데이터 삭제
         // 3. Item 도메인 관련 모든 데이터 및 모든 Item 삭제

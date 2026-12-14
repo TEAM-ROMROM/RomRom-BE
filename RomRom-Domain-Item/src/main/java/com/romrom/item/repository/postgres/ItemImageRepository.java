@@ -34,4 +34,6 @@ public interface ItemImageRepository extends JpaRepository<ItemImage, UUID> {
 
   @Modifying
   void deleteAllByItem_ItemIdIn(List<UUID> itemIds);
+
+  boolean existsByImageUrlEndingWith(String imageUrlSuffix);
 }

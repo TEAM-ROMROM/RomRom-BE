@@ -5,7 +5,6 @@ import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 import com.romrom.application.dto.AdminRequest;
 import com.romrom.application.dto.AdminResponse;
 import com.romrom.application.dto.BulkActionResult;
-import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.constant.ItemAdminDeleteReason;
 import com.romrom.common.constant.Role;
@@ -60,7 +59,6 @@ public class AdminMemberSanctionService {
   private final SanctionHistoryRepository sanctionHistoryRepository;
   private final RedisTemplate<String, Object> redisTemplate;
   private final WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
-  private final ChatRoomService chatRoomService;
   private final ItemService itemService;
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
   private final AdminItemDeletionService adminItemDeletionService;
@@ -238,7 +236,6 @@ public class AdminMemberSanctionService {
 
     // 본인 탈퇴와 같은 파기 (식별자 삭제 전, #881)
     withdrawnMemberRecordPurgeService.purge(targetMember);
-    chatRoomService.deleteAllChatRoomsByMemberId(targetMemberId);
     itemService.deleteAllRelatedItemInfoByMemberId(targetMemberId);
 
     // 위치·카테고리·키워드 정리 + status=DELETE_ACCOUNT

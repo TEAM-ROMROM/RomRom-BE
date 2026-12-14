@@ -121,4 +121,6 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
       + "WHERE is_deleted = false AND COALESCE(role, '') <> 'ROLE_ADMIN' GROUP BY COALESCE(social_platform, 'UNKNOWN')",
       nativeQuery = true)
   List<GroupCountProjection> countGroupedBySocialPlatform();
+
+  boolean existsByProfileUrlEndingWith(String profileUrlSuffix);
 }

@@ -40,6 +40,7 @@ public class WithdrawnMemberAccessLog {
 
   public static WithdrawnMemberAccessLog from(LoginHistory loginHistory) {
     return WithdrawnMemberAccessLog.builder()
+        .withdrawnMemberAccessLogId(loginHistory.getLoginHistoryId())
         .memberId(loginHistory.getMemberId())
         .loginAt(loginHistory.getLoginAt())
         .ipAddress(loginHistory.getIpAddress())

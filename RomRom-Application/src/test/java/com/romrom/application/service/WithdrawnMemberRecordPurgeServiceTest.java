@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.romrom.application.event.MemberWithdrawnEvent;
+import com.romrom.application.event.WithdrawalCleanupRequestedEvent;
+import com.romrom.common.constant.WithdrawalCleanupStep;
 import com.romrom.common.constant.OriginalType;
 import com.romrom.common.repository.EmbeddingRepository;
 import com.romrom.item.entity.postgres.Item;
@@ -18,12 +19,12 @@ import com.romrom.item.repository.postgres.TradeReviewRepository;
 import com.romrom.item.repository.postgres.UserInteractionScoreRepository;
 import com.romrom.item.repository.postgres.ViewHistoryRepository;
 import com.romrom.member.entity.Member;
+import com.romrom.member.entity.MemberWithdrawalCleanupTask;
 import com.romrom.member.repository.MemberBlockRepository;
+import com.romrom.member.repository.MemberWithdrawalCleanupTaskRepository;
 import com.romrom.notification.repository.FcmTokenRepository;
 import com.romrom.notification.repository.NotificationHistoryRepository;
 import com.romrom.notification.repository.PushCampaignOpenRepository;
-import com.romrom.report.entity.ItemReport;
-import com.romrom.report.entity.MemberReport;
 import com.romrom.report.repository.ChatMessageReportRepository;
 import com.romrom.report.repository.ItemReportRepository;
 import com.romrom.report.repository.MemberReportRepository;
@@ -38,13 +39,12 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 
 /**
  * 탈퇴 회원 PostgreSQL 기록 파기·비식별과 외부 저장소 정리 이벤트 (#881)
  */
 @ExtendWith(MockitoExtension.class)
+@org.mockito.junit.jupiter.MockitoSettings(strictness = org.mockito.quality.Strictness.LENIENT)
 class WithdrawnMemberRecordPurgeServiceTest {
 
   @Mock private ItemRepository itemRepository;
@@ -61,10 +61,17 @@ class WithdrawnMemberRecordPurgeServiceTest {
   @Mock private MemberReportRepository memberReportRepository;
   @Mock private ItemReportRepository itemReportRepository;
   @Mock private ChatMessageReportRepository chatMessageReportRepository;
+  @Mock private MemberWithdrawalCleanupTaskRepository cleanupTaskRepository;
   @Mock private ApplicationEventPublisher eventPublisher;
   @InjectMocks private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
 
   private final UUID memberId = UUID.randomUUID();
+
+  @org.junit.jupiter.api.BeforeEach
+  void stubCleanupTaskSave() {
+    when(cleanupTaskRepository.save(org.mockito.ArgumentMatchers.any()))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+  }
 
   @Test
   @DisplayName("물품 > 설명·위치·행정구역·사진 삭제, 물품명 유지")
@@ -78,7 +85,6 @@ class WithdrawnMemberRecordPurgeServiceTest {
         .itemImages(new ArrayList<>(List.of(ItemImage.builder().imageUrl("https://files/item.jpg").build())))
         .build();
     when(itemRepository.findByMemberMemberId(memberId)).thenReturn(List.of(item));
-    stubNoReports();
 
     withdrawnMemberRecordPurgeService.purge(buildMember());
 
@@ -90,37 +96,39 @@ class WithdrawnMemberRecordPurgeServiceTest {
   }
 
   @Test
-  @DisplayName("이벤트 > 비식별 전 이메일·firebaseUid와 삭제할 파일 주소 전달")
-  void publishesIdentifiersCapturedBeforeErasure() {
+  @DisplayName("정리 작업 > 비식별 전 이메일·firebaseUid와 파일 주소를 전 단계와 함께 같은 트랜잭션에 저장")
+  void storesCleanupTaskWithIdentifiersCapturedBeforeErasure() {
     Item item = Item.builder()
         .itemName("자전거")
         .itemImages(new ArrayList<>(List.of(ItemImage.builder().imageUrl("https://files/item.jpg").build())))
         .build();
     when(itemRepository.findByMemberMemberId(memberId)).thenReturn(List.of(item));
-    stubNoReports();
+    UUID taskId = UUID.randomUUID();
+    when(cleanupTaskRepository.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> {
+      MemberWithdrawalCleanupTask savedTask = invocation.getArgument(0);
+      org.springframework.test.util.ReflectionTestUtils.setField(savedTask, "memberWithdrawalCleanupTaskId", taskId);
+      return savedTask;
+    });
     Member member = buildMember();
 
     withdrawnMemberRecordPurgeService.purge(member);
 
-    ArgumentCaptor<MemberWithdrawnEvent> eventCaptor = ArgumentCaptor.forClass(MemberWithdrawnEvent.class);
-    verify(eventPublisher).publishEvent(eventCaptor.capture());
-    MemberWithdrawnEvent event = eventCaptor.getValue();
-    assertEquals(memberId, event.memberId());
-    assertEquals("user@example.com", event.email());
-    assertEquals("kakao:123", event.firebaseUid());
-    assertEquals(List.of("https://files/profile.jpg", "https://files/item.jpg"), event.fileUrls());
+    ArgumentCaptor<MemberWithdrawalCleanupTask> taskCaptor = ArgumentCaptor.forClass(MemberWithdrawalCleanupTask.class);
+    verify(cleanupTaskRepository).save(taskCaptor.capture());
+    MemberWithdrawalCleanupTask task = taskCaptor.getValue();
+    assertEquals(memberId, task.getMemberId());
+    assertEquals("user@example.com", task.getEmail());
+    assertEquals("kakao:123", task.getFirebaseUid());
+    assertEquals(List.of("https://files/profile.jpg", "https://files/item.jpg"), task.getFileUrlList());
+    assertEquals(java.util.EnumSet.allOf(WithdrawalCleanupStep.class), task.getPendingStepSet());
+    verify(eventPublisher).publishEvent(new WithdrawalCleanupRequestedEvent(taskId));
     assertNull(member.getEmail());
   }
 
   @Test
-  @DisplayName("부가 기록 삭제: 푸시 토큰·알림·차단·조회·관심·롬업·카테고리 임베딩, 자유 입력 비우기, 대상 신고 삭제")
+  @DisplayName("부가 기록 삭제와 자유 입력 비우기, 대상 신고는 유지 (보관 여부 결정 전)")
   void deletesSideRecords() {
     Member member = buildMember();
-    MemberReport memberReport = new MemberReport();
-    ItemReport itemReport = new ItemReport();
-    when(memberReportRepository.findByTargetMemberOrderByCreatedDateDesc(member)).thenReturn(List.of(memberReport));
-    when(itemReportRepository.findByItemMemberOrderByCreatedDateDesc(member, Pageable.unpaged()))
-        .thenReturn(new PageImpl<>(List.of(itemReport)));
 
     withdrawnMemberRecordPurgeService.purge(member);
 
@@ -134,9 +142,7 @@ class WithdrawnMemberRecordPurgeServiceTest {
     verify(embeddingRepository).deleteByOriginalIdAndOriginalType(memberId, OriginalType.CATEGORY);
     verify(tradeRequestHistoryRepository).eraseRequestMessagesBySenderId(memberId);
     verify(tradeReviewRepository).eraseReviewCommentsByReviewerId(memberId);
-    verify(memberReportRepository).deleteAll(List.of(memberReport));
-    verify(itemReportRepository).deleteAll(List.of(itemReport));
-    verify(chatMessageReportRepository).deleteAll(List.of());
+    org.mockito.Mockito.verifyNoInteractions(memberReportRepository, itemReportRepository, chatMessageReportRepository);
   }
 
   private Member buildMember() {
@@ -147,11 +153,5 @@ class WithdrawnMemberRecordPurgeServiceTest {
         .profileUrl("https://files/profile.jpg")
         .nickname("사과123")
         .build();
-  }
-
-  private void stubNoReports() {
-    when(itemReportRepository.findByItemMemberOrderByCreatedDateDesc(
-        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
-        .thenReturn(new PageImpl<>(List.of()));
   }
 }

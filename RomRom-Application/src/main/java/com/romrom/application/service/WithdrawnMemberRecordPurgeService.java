@@ -1,7 +1,8 @@
 package com.romrom.application.service;
 
-import com.romrom.application.event.MemberWithdrawnEvent;
+import com.romrom.application.event.WithdrawalCleanupRequestedEvent;
 import com.romrom.common.constant.OriginalType;
+import com.romrom.common.constant.WithdrawalCleanupStep;
 import com.romrom.common.repository.EmbeddingRepository;
 import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.ItemImage;
@@ -12,26 +13,27 @@ import com.romrom.item.repository.postgres.TradeReviewRepository;
 import com.romrom.item.repository.postgres.UserInteractionScoreRepository;
 import com.romrom.item.repository.postgres.ViewHistoryRepository;
 import com.romrom.member.entity.Member;
+import com.romrom.member.entity.MemberWithdrawalCleanupTask;
 import com.romrom.member.repository.MemberBlockRepository;
+import com.romrom.member.repository.MemberWithdrawalCleanupTaskRepository;
 import com.romrom.notification.repository.FcmTokenRepository;
 import com.romrom.notification.repository.NotificationHistoryRepository;
 import com.romrom.notification.repository.PushCampaignOpenRepository;
-import com.romrom.report.repository.ChatMessageReportRepository;
-import com.romrom.report.repository.ItemReportRepository;
-import com.romrom.report.repository.MemberReportRepository;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 탈퇴 회원 PostgreSQL 기록: 파기, 자유 입력 비우기, 회원 행 비식별 (#881)
- * 호출 측 탈퇴 트랜잭션 안에서 실행 > MongoDB·파일·Firebase는 커밋 후 이벤트로 정리
+ * 호출 측 탈퇴 트랜잭션 안에서 실행 > MongoDB·파일·Firebase는 같은 트랜잭션에 작업으로 저장해 커밋 후 정리
+ * 탈퇴 회원 대상 신고는 보관 여부 결정 전이라 그대로 둠
  */
 @Service
 @RequiredArgsConstructor
@@ -48,13 +50,11 @@ public class WithdrawnMemberRecordPurgeService {
   private final FcmTokenRepository fcmTokenRepository;
   private final NotificationHistoryRepository notificationHistoryRepository;
   private final PushCampaignOpenRepository pushCampaignOpenRepository;
-  private final MemberReportRepository memberReportRepository;
-  private final ItemReportRepository itemReportRepository;
-  private final ChatMessageReportRepository chatMessageReportRepository;
+  private final MemberWithdrawalCleanupTaskRepository cleanupTaskRepository;
   private final ApplicationEventPublisher eventPublisher;
 
   /**
-   * 식별자 확보 > 물품 내용 삭제 > 부가 기록 삭제 > 대상 신고 삭제 > 회원 행 비식별 > 외부 정리 요청
+   * 식별자 확보 > 물품 내용 삭제 > 부가 기록 삭제 > 외부 정리 작업 저장 > 회원 행 비식별
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void purge(Member member) {
@@ -76,11 +76,12 @@ public class WithdrawnMemberRecordPurgeService {
     tradeRequestHistoryRepository.eraseRequestMessagesBySenderId(memberId);
     tradeReviewRepository.eraseReviewCommentsByReviewerId(memberId);
 
-    // 탈퇴 회원 대상 신고 (법정 보관 의무 미확인 > 파기)
-    deleteReportsAgainst(member);
+    // 외부 정리 작업 (식별자 삭제 전 값 보관)
+    MemberWithdrawalCleanupTask cleanupTask = cleanupTaskRepository.save(MemberWithdrawalCleanupTask.create(
+        memberId, email, firebaseUid, fileUrls, EnumSet.allOf(WithdrawalCleanupStep.class), LocalDateTime.now()));
 
     member.eraseWithdrawnPersonalData();
-    eventPublisher.publishEvent(new MemberWithdrawnEvent(memberId, email, firebaseUid, fileUrls));
+    eventPublisher.publishEvent(new WithdrawalCleanupRequestedEvent(cleanupTask.getMemberWithdrawalCleanupTaskId()));
   }
 
   private List<String> eraseItemContents(UUID memberId) {
@@ -105,12 +106,5 @@ public class WithdrawnMemberRecordPurgeService {
     userInteractionScoreRepository.deleteAll(userInteractionScoreRepository.findByMemberMemberId(memberId));
     itemPromotionHistoryRepository.deleteAllByMemberMemberId(memberId);
     embeddingRepository.deleteByOriginalIdAndOriginalType(memberId, OriginalType.CATEGORY);
-  }
-
-  private void deleteReportsAgainst(Member member) {
-    memberReportRepository.deleteAll(memberReportRepository.findByTargetMemberOrderByCreatedDateDesc(member));
-    itemReportRepository.deleteAll(
-        itemReportRepository.findByItemMemberOrderByCreatedDateDesc(member, Pageable.unpaged()).getContent());
-    chatMessageReportRepository.deleteAll(chatMessageReportRepository.findAllByTargetMember(member));
   }
 }

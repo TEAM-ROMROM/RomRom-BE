@@ -16,4 +16,6 @@ public interface HomePopupRepository extends JpaRepository<HomePopup, UUID> {
 
   // 활성 팝업 후보 (관리자 등록 소량 > 기간·우선순위 선택은 HomePopupSelector)
   List<HomePopup> findAllByIsActiveTrue();
+
+  boolean existsByImageUrlEndingWith(String imageUrlSuffix);
 }

@@ -93,6 +93,14 @@ class MemberWithdrawalPolicyTest {
     verify(memberRepository, never()).deleteByMemberId(any());
   }
 
+  @Test
+  @DisplayName("탈퇴 트랜잭션 안에서는 MongoDB 쓰기(제재 이력 삭제, 채팅방 나가기) 없음 > 커밋 후 작업으로 처리")
+  void doesNotWriteMongoBeforeCommit() {
+    memberApplicationService.deleteMember(buildRequest(null, null), httpServletRequest);
+
+    org.mockito.Mockito.verifyNoInteractions(sanctionHistoryRepository, chatRoomService);
+  }
+
   private MemberRequest buildRequest(MemberWithdrawalReason withdrawalReason, String withdrawalReasonDetail) {
     return MemberRequest.builder()
         .member(Member.builder().memberId(memberId).build())
