@@ -1,6 +1,7 @@
 package com.romrom.chat.stomp.config;
 
 import com.romrom.chat.stomp.interceptor.CustomChannelInterceptor;
+import com.romrom.chat.stomp.interceptor.StompDestinationAuthorizationInterceptor;
 import com.romrom.chat.stomp.properties.StompRelayProperties;
 import com.romrom.chat.stomp.properties.WebSocketProperties;
 import com.romrom.common.websocket.DiagnosticHandshakeHandler;
@@ -25,6 +26,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   private final WebSocketProperties webSocketProperties;
   private final StompRelayProperties stompRelayProperties;
   private final CustomChannelInterceptor customChannelInterceptor;
+  private final StompDestinationAuthorizationInterceptor stompDestinationAuthorizationInterceptor;
 
   @Override
   public void configureMessageBroker(MessageBrokerRegistry registry) {
@@ -58,7 +60,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
   @Override
   public void configureClientInboundChannel(ChannelRegistration registration) {
     // 클라이언트 -> 서버 (CONNECT/SUBSCRIBE/SEND 등)
-    registration.interceptors(customChannelInterceptor);
+    // 권한 확인 먼저 (구독 상태 등록·주소 변환 전)
+    registration.interceptors(stompDestinationAuthorizationInterceptor, customChannelInterceptor);
   }
 
   @Override

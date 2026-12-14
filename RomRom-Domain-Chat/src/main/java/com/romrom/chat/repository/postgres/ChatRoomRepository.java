@@ -15,6 +15,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ChatRoomRepository extends JpaRepository<ChatRoom, UUID> {
+  // STOMP 구독 권한: 채팅방 참가자 여부
+  @Query("SELECT COUNT(c) > 0 FROM ChatRoom c WHERE c.chatRoomId = :chatRoomId "
+      + "AND (c.tradeReceiver.memberId = :memberId OR c.tradeSender.memberId = :memberId)")
+  boolean isParticipant(@Param("chatRoomId") UUID chatRoomId, @Param("memberId") UUID memberId);
+
   @Query("SELECT c FROM ChatRoom c " +
       "JOIN FETCH c.tradeReceiver JOIN FETCH c.tradeSender JOIN FETCH c.tradeRequestHistory " +
       "WHERE c.tradeRequestHistory.tradeRequestHistoryId = :tradeRequestHistoryId")
