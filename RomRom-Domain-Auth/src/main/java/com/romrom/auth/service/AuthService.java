@@ -42,12 +42,16 @@ public class AuthService {
 
   private final SuhRandomKit suhRandomKit = SuhRandomKit.builder().locale("ko").uuidLength(4).numberLength(4).build();
 
+  // 강제 탈퇴 차단 시 앱에 보여줄 사유 (개인정보 없음)
+  private static final String FORCE_WITHDRAW_BLOCK_REASON = "운영정책 위반으로 이용이 제한된 계정입니다.";
+
   private final MemberRepository memberRepository;
   private final SanctionHistoryRepository sanctionHistoryRepository;
   private final JwtUtil jwtUtil;
   private final RedisTemplate<String, Object> redisTemplate;
   private final FirebaseTokenVerifier firebaseTokenVerifier;
   private final LoginHistoryService loginHistoryService;
+  private final ForceWithdrawLoginBlockService forceWithdrawLoginBlockService;
 
   /**
    * Firebase 통합 로그인: 토큰 검증 > 회원 조회·생성 > 플랫폼 검사 > 정지 확인(만료 시 자동 해제) > JWT 발급
@@ -60,6 +64,12 @@ public class AuthService {
     LoginIdentity identity = LoginIdentityResolver.resolve(verifyFirebaseToken(request));
     SocialPlatform socialPlatform = identity.socialPlatform();
     log.debug("Firebase 로그인 시도: email={}, platform={}", LogMaskUtil.maskEmail(identity.verifiedEmail()), socialPlatform);
+
+    // 강제 탈퇴 회원의 재가입·재로그인 차단 (정지 응답과 같은 형태)
+    if (forceWithdrawLoginBlockService.isBlocked(identity)) {
+      log.warn("[auth login] rejected 403 : force-withdrawn identifier, platform={}", socialPlatform);
+      return buildForceWithdrawBlockedResponse();
+    }
 
     Member member = findExistingMember(identity)
         .map(existingMember -> prepareExistingMemberLogin(existingMember, identity))
@@ -214,6 +224,19 @@ public class AuthService {
           sanctionHistoryRepository.save(sanctionToAutoLift);
           log.debug("제재 이력 자동 해제: sanctionHistoryId={}", sanctionToAutoLift.getSanctionHistoryId());
         });
+  }
+
+  /**
+   * 강제 탈퇴 차단 응답: 토큰 없이 영구 정지 형태 (앱의 기존 정지 화면 사용)
+   */
+  private AuthResponse buildForceWithdrawBlockedResponse() {
+    return AuthResponse.builder()
+        .accessToken(null)
+        .refreshToken(null)
+        .accountStatus(AccountStatus.SUSPENDED_ACCOUNT)
+        .suspendReason(FORCE_WITHDRAW_BLOCK_REASON)
+        .suspendedUntil(AccountStatus.PERMANENT_SUSPENSION_UNTIL)
+        .build();
   }
 
   /**

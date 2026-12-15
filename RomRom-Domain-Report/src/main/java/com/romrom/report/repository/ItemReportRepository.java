@@ -57,6 +57,9 @@ public interface ItemReportRepository extends JpaRepository<ItemReport, UUID> {
 
   long countByItemMember(Member itemOwnerMember);
 
+  // 탈퇴 회원 물품 신고 전체 (보관 기간 만료 파기용)
+  List<ItemReport> findAllByItemMember(Member itemOwnerMember);
+
   // 회원이 신고 한 페이지
   @EntityGraph(attributePaths = {"item", "member", "itemReportReasons"})
   Page<ItemReport> findByMemberOrderByCreatedDateDesc(Member reporterMember, Pageable pageable);

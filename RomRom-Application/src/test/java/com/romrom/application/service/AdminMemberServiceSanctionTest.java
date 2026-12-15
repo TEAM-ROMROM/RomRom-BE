@@ -67,6 +67,7 @@ class AdminMemberServiceSanctionTest {
   @Mock private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
   @Mock private ChatRoomService chatRoomService;
   @Mock private ItemService itemService;
+  @Mock private com.romrom.auth.service.ForceWithdrawLoginBlockService forceWithdrawLoginBlockService;
   @InjectMocks private AdminMemberSanctionService adminMemberSanctionService;
   @InjectMocks private AdminMemberQueryService adminMemberQueryService;
 
@@ -204,6 +205,33 @@ class AdminMemberServiceSanctionTest {
     verify(sanctionHistoryRepository).save(sanctionCaptor.capture());
     assertEquals(SanctionType.FORCE_WITHDRAW, sanctionCaptor.getValue().getSanctionType());
     verify(jwtUtil).revokeAllTokensOfMember(targetMember.getMemberId());
+  }
+
+  @Test
+  @DisplayName("강제탈퇴: 재가입 차단 식별값은 비식별(purge) 전에 등록")
+  void 강제탈퇴는_식별자_삭제_전에_차단_식별값을_등록한다() {
+    Member targetMember = memberWithRole(Role.ROLE_USER);
+    when(memberRepository.findById(targetMember.getMemberId())).thenReturn(Optional.of(targetMember));
+
+    adminMemberSanctionService.forceWithdrawMember(targetMember.getMemberId(), "reason", executorAdminId);
+
+    var inOrder = org.mockito.Mockito.inOrder(forceWithdrawLoginBlockService, withdrawnMemberRecordPurgeService);
+    inOrder.verify(forceWithdrawLoginBlockService).registerAfterCommit(targetMember);
+    inOrder.verify(withdrawnMemberRecordPurgeService).purge(targetMember);
+  }
+
+  @Test
+  @DisplayName("강제탈퇴: 하위 정리 실패 시 차단 식별값 등록 없음")
+  void 강제탈퇴_실패는_차단_식별값을_남기지_않는다() {
+    Member targetMember = memberWithRole(Role.ROLE_USER);
+    when(memberRepository.findById(targetMember.getMemberId())).thenReturn(Optional.of(targetMember));
+    doThrow(new IllegalStateException("cleanup failed"))
+        .when(adminItemDeletionService).softDeleteAllByMember(targetMember.getMemberId());
+
+    assertThrows(IllegalStateException.class,
+        () -> adminMemberSanctionService.forceWithdrawMember(targetMember.getMemberId(), "reason", executorAdminId));
+
+    verify(forceWithdrawLoginBlockService, never()).registerAfterCommit(any());
   }
 
   private Member memberWithRole(Role role) {

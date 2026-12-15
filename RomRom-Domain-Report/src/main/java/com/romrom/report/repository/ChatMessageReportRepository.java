@@ -30,4 +30,7 @@ public interface ChatMessageReportRepository extends JpaRepository<ChatMessageRe
   long countByStatus(ReportStatus status);
 
   long countByTargetMember(Member targetMember);
+
+  // 탈퇴 회원 대상 신고 전체 (보관 기간 만료 파기용)
+  java.util.List<ChatMessageReport> findAllByTargetMember(Member targetMember);
 }

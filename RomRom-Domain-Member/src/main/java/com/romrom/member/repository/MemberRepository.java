@@ -124,4 +124,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
   // 파일 삭제 권한 확인: 프로필 사진으로 쓰는 회원
   List<Member> findByProfileUrlEndingWith(String urlSuffix);
+
+  // 탈퇴 비식별 후 보관 기간이 지난 회원 (신고 기록 파기 대상 찾기)
+  List<Member> findByWithdrawnAtBefore(java.time.LocalDateTime threshold);
 }

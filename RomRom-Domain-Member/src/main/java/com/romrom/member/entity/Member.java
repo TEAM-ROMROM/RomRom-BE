@@ -71,6 +71,10 @@ public class Member extends BasePostgresEntity implements ProfileOwned {
 
   private LocalDateTime lastActiveAt;  // 마지막 활동 시간
 
+  // 탈퇴 비식별 처리 시각 (신고 기록 1년 보관 기준, 탈퇴 전·이전 방식 탈퇴 회원은 null)
+  @JsonIgnore
+  private LocalDateTime withdrawnAt;
+
   @Transient
   private Boolean isOnline;            // 온라인 상태 여부 (서버 저장 X)
 
@@ -233,6 +237,8 @@ public class Member extends BasePostgresEntity implements ProfileOwned {
   }
 
   public void eraseWithdrawnPersonalData() {
+    // 탈퇴 후 보관 기간(신고 1년) 기준 시각
+    this.withdrawnAt = LocalDateTime.now();
     this.email = null;
     this.firebaseUid = null;
     this.socialPlatform = null;

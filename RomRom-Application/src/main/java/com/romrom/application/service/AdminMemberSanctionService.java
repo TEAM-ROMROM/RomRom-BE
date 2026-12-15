@@ -3,6 +3,7 @@ package com.romrom.application.service;
 import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 
 import com.romrom.auth.jwt.JwtUtil;
+import com.romrom.auth.service.ForceWithdrawLoginBlockService;
 
 import com.romrom.application.dto.AdminRequest;
 import com.romrom.application.dto.AdminResponse;
@@ -66,6 +67,7 @@ public class AdminMemberSanctionService {
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
   private final AdminItemDeletionService adminItemDeletionService;
   private final MemberService memberService;
+  private final ForceWithdrawLoginBlockService forceWithdrawLoginBlockService;
 
   // #713 일괄 작업: 각 회원을 독립 트랜잭션으로 처리하기 위한 self-injection
   // (같은 클래스 메서드를 this로 호출하면 @Transactional 프록시가 적용되지 않아 부분 실패 격리가 안 됨)
@@ -237,6 +239,9 @@ public class AdminMemberSanctionService {
     // 진행중 거래 일괄 CANCELED
     int canceledTradeCount = tradeRequestHistoryRepository.cancelAllOngoingByMemberId(targetMemberId);
     log.info("강제탈퇴 - 진행중 거래 CANCELED 처리: memberId={}, canceledCount={}", targetMemberId, canceledTradeCount);
+
+    // 재가입 차단용 식별값 해시 (식별자 삭제 전 계산, 커밋 후 저장)
+    forceWithdrawLoginBlockService.registerAfterCommit(targetMember);
 
     // 본인 탈퇴와 같은 파기 (식별자 삭제 전, #881)
     withdrawnMemberRecordPurgeService.purge(targetMember);
