@@ -34,7 +34,9 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.romrom.application.config.WithdrawalCleanupExecutorConfig;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.context.event.EventListener;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -75,7 +77,8 @@ public class WithdrawnMemberCleanupProcessor {
   private final FirebaseAccountRemover firebaseAccountRemover;
   private final ApplicationEventPublisher eventPublisher;
 
-  // 탈퇴 커밋 직후 1회 실행
+  // 탈퇴 커밋 직후 1회 실행 (전용 스레드풀: 응답은 DB 커밋까지만 기다림)
+  @Async(WithdrawalCleanupExecutorConfig.EXECUTOR_NAME)
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   public void onCleanupRequested(WithdrawalCleanupRequestedEvent event) {
@@ -98,17 +101,16 @@ public class WithdrawnMemberCleanupProcessor {
   }
 
   /**
-   * 보관 한도 초과 작업: 식별자를 담은 행 삭제 (남은 단계는 error 로그, 수동 확인 필요)
+   * 보관 한도(5일) 초과 작업 알림: 행은 지우지 않고 재시도 유지 (남은 단계·주소 수만 error 로그, 식별 정보 없음)
    */
-  public void expireOverdueTasks() {
-    // 스케줄 간격을 감안해 1시간 일찍 삭제
+  public void reportOverdueTasks() {
+    // 스케줄 간격을 감안해 1시간 일찍 알림
     LocalDateTime threshold = LocalDateTime.now()
         .minusDays(MemberWithdrawalCleanupTask.MAXIMUM_RETENTION_DAYS)
         .plusHours(1);
     for (MemberWithdrawalCleanupTask task : cleanupTaskRepository.findByCreatedDateBefore(threshold)) {
-      log.error("[member withdrawal] cleanup expired : memberId={}, pendingSteps={}, remainingFileCount={}",
-          task.getMemberId(), task.getPendingStepSet(), task.getFileUrlList().size());
-      cleanupTaskRepository.delete(task);
+      log.error("[member withdrawal] cleanup overdue : taskId={}, pendingSteps={}, remainingFileCount={}",
+          task.getMemberWithdrawalCleanupTaskId(), task.getPendingStepSet(), task.getFileUrlList().size());
     }
   }
 

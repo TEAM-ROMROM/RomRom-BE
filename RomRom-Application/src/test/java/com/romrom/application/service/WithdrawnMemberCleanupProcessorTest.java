@@ -223,14 +223,15 @@ class WithdrawnMemberCleanupProcessorTest {
   }
 
   @Test
-  @DisplayName("5일 넘게 남은 작업 > 식별자를 담은 행 삭제")
-  void removesOverdueTask() {
+  @DisplayName("5일 넘게 남은 작업 > 행은 지우지 않고 재시도 대상으로 유지 (개인정보 없는 로그만)")
+  void keepsOverdueTaskForRetry() {
     MemberWithdrawalCleanupTask task = givenTask(EnumSet.of(WithdrawalCleanupStep.FILE), List.of("url-1"));
     when(cleanupTaskRepository.findByCreatedDateBefore(any())).thenReturn(List.of(task));
 
-    processor.expireOverdueTasks();
+    processor.reportOverdueTasks();
 
-    verify(cleanupTaskRepository).delete(task);
+    verify(cleanupTaskRepository, org.mockito.Mockito.never()).delete(any(MemberWithdrawalCleanupTask.class));
+    verify(cleanupTaskRepository, org.mockito.Mockito.never()).deleteAll(any());
   }
 
   @Test
