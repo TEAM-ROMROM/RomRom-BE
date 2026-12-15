@@ -3,7 +3,6 @@ package com.romrom.application.service;
 import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 
 import com.romrom.auth.jwt.JwtUtil;
-import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.item.dto.TradeResponse;
@@ -16,7 +15,6 @@ import com.romrom.member.entity.Member;
 import com.romrom.member.entity.MemberWithdrawalHistory;
 import com.romrom.member.repository.MemberRepository;
 import com.romrom.member.repository.MemberWithdrawalHistoryRepository;
-import com.romrom.member.repository.mongo.SanctionHistoryRepository;
 import com.romrom.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -33,12 +31,14 @@ public class MemberApplicationService {
 
     private final MemberService memberService;
     private final MemberRepository memberRepository;
-    private final SanctionHistoryRepository sanctionHistoryRepository;
     private final ItemService itemService;
-    private final ChatRoomService chatRoomService;
     private final JwtUtil jwtUtil;
     private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
     private final MemberWithdrawalHistoryRepository memberWithdrawalHistoryRepository;
+    private final WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
+
+    // 탈퇴 기록의 회원 ID 대체 값 (사유 통계만 유지, 회원과 연결 끊음, #881)
+    private static final UUID UNLINKED_MEMBER_ID = new UUID(0L, 0L);
 
     // 탈퇴 상세 사유 최대 길이 (member_withdrawal_history.withdrawal_reason_detail 컬럼 길이)
     private static final int MAXIMUM_WITHDRAWAL_REASON_DETAIL_LENGTH = 500;
@@ -46,7 +46,7 @@ public class MemberApplicationService {
     /**
      * 회원 삭제 (크로스 도메인 로직)
      * 회원 탈퇴를 진행합니다
-     * 회원 정보 및 회원이 등록한 물품은 softDelete 처리하며, 그 외 데이터는 모두 hardDelete 처리합니다
+     * 회원 행(ID·닉네임)과 거래 상대의 내역은 비식별로 남기고, 그 외 개인정보는 파기합니다 (#881)
      *
      * @param request member
      */
@@ -59,7 +59,7 @@ public class MemberApplicationService {
         // 0. 진행 중 거래 CANCELED (대기·채팅 중·교환 완료 요청) + 탈퇴 기록 (사유 미전송 구버전 앱 포함) (#862)
         int canceledTradeRequestCount = tradeRequestHistoryRepository.cancelAllOngoingByMemberId(memberId);
         memberWithdrawalHistoryRepository.save(MemberWithdrawalHistory.builder()
-            .memberId(memberId)
+            .memberId(UNLINKED_MEMBER_ID)
             .withdrawalReason(request.getWithdrawalReason())
             .withdrawalReasonDetail(withdrawalReasonDetail)
             .canceledTradeRequestCount(canceledTradeRequestCount)
@@ -67,15 +67,11 @@ public class MemberApplicationService {
         log.info("[member withdrawal] recorded : memberId={}, reason={}, canceledTradeRequestCount={}",
             memberId, request.getWithdrawalReason(), canceledTradeRequestCount);
 
-        // 1. Member 도메인 관련 데이터 삭제
+        // 1. 법정 보관 대상 외 기록 파기 (식별자를 지우기 전에 확보해야 해서 가장 먼저, #881)
+        withdrawnMemberRecordPurgeService.purge(member);
+
+        // 1.2. Member 도메인 관련 데이터 삭제
         memberService.deleteMemberRelatedData(request);
-
-        // 1.5. SanctionHistory 삭제 (MongoDB)
-        sanctionHistoryRepository.deleteAllByMemberId(memberId);
-        log.debug("제재 이력 삭제 완료: memberId={}", memberId);
-
-        // 2. Chat 도메인 관련 데이터 삭제 (TradeRequestHistory 삭제 전에 먼저 처리)
-        chatRoomService.deleteAllChatRoomsByMemberId(memberId);
 
         // TODO : TradeRequestHistory 도메인 관련 데이터 삭제
         // 3. Item 도메인 관련 모든 데이터 및 모든 Item 삭제

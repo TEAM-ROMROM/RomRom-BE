@@ -153,4 +153,26 @@ class JwtSubjectAndRevocationTest {
 
     assertThat(authenticatedMember(token)).isSameAs(member);
   }
+
+  @Test
+  void erasedWithdrawnMemberIsRejectedWithoutAnyRedisMarker() {
+    Member member = savedMember(null);
+    String token = jwtUtil.createAccessToken(new CustomUserDetails(member));
+    member.eraseWithdrawnPersonalData();
+    member.setIsDeleted(true);
+    member.setAccountStatus(AccountStatus.DELETE_ACCOUNT);
+
+    assertThatThrownBy(() -> jwtUtil.getAuthentication(token)).isInstanceOf(CustomException.class);
+  }
+
+  @Test
+  void legacyWithdrawnRowThatRejoinedStillWorks() {
+    Member member = savedMember(null);
+    member.setFirebaseUid("kakao:1");
+    member.setIsDeleted(true);
+    member.setAccountStatus(AccountStatus.DELETE_ACCOUNT);
+    String token = jwtUtil.createAccessToken(new CustomUserDetails(member));
+
+    assertThat(authenticatedMember(token)).isSameAs(member);
+  }
 }

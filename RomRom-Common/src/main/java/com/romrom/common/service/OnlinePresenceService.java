@@ -46,6 +46,13 @@ public class OnlinePresenceService {
   }
 
   /**
+   * 접속 중 목록에서 제거 (회원 탈퇴)
+   */
+  public void markOffline(UUID memberId) {
+    redisTemplate.opsForZSet().remove(ONLINE_PRESENCE_KEY, memberId.toString());
+  }
+
+  /**
    * 현재 동접자 수 조회.
    * 윈도우를 벗어난(stale) 멤버를 먼저 청소한 뒤 남은 전체 수를 반환한다.
    *

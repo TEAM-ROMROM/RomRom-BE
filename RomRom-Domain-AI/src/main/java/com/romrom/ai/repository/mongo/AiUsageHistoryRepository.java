@@ -18,4 +18,6 @@ public interface AiUsageHistoryRepository extends MongoRepository<AiUsageHistory
   long countByMemberId(UUID memberId);
 
   long countByMemberIdAndAiUsageType(UUID memberId, AiUsageType aiUsageType);
+
+  void deleteAllByMemberId(UUID memberId);
 }

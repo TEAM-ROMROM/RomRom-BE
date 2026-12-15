@@ -56,7 +56,7 @@ class AuthServiceTokenLifecycleTest {
     ReflectionTestUtils.setField(jwtUtil, "accessTokenExpTime", 600_000L);
     ReflectionTestUtils.setField(jwtUtil, "refreshTokenExpTime", 6_000_000L);
     ReflectionTestUtils.setField(jwtUtil, "issuer", "romrom");
-    authService = new AuthService(memberRepository, null, jwtUtil, redisTemplate, null, null);
+    authService = new AuthService(memberRepository, null, jwtUtil, redisTemplate, null, null, null);
 
     member = Member.builder()
         .memberId(UUID.randomUUID())

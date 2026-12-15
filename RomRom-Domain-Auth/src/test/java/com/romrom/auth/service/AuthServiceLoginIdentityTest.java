@@ -50,6 +50,7 @@ class AuthServiceLoginIdentityTest {
   @Mock ValueOperations<String, Object> valueOperations;
   @Mock FirebaseTokenVerifier firebaseTokenVerifier;
   @Mock LoginHistoryService loginHistoryService;
+  @Mock ForceWithdrawLoginBlockService forceWithdrawLoginBlockService;
   @InjectMocks AuthService authService;
 
   @BeforeEach
@@ -62,6 +63,33 @@ class AuthServiceLoginIdentityTest {
       }
       return savedMember;
     });
+  }
+
+  // ===== 강제 탈퇴 재가입 차단 =====
+
+  @Test
+  void blockedIdentityGetsSuspendedStyleResponseWithoutAnyMemberLookup() {
+    givenToken("google.com", "google-uid", "blocked@example.com", true, Map.of());
+    when(forceWithdrawLoginBlockService.isBlocked(any())).thenReturn(true);
+
+    var response = authService.login(request("google.com", null, null));
+
+    assertThat(response.getAccessToken()).isNull();
+    assertThat(response.getRefreshToken()).isNull();
+    assertThat(response.getAccountStatus()).isEqualTo(AccountStatus.SUSPENDED_ACCOUNT);
+    verify(memberRepository, never()).save(any(Member.class));
+    verify(memberRepository, never()).findByEmail(any());
+  }
+
+  @Test
+  void blockedKakaoIdentityIsRejectedBeforeAccountCreation() {
+    givenToken("custom", "kakao:999", null, false, Map.of());
+    when(forceWithdrawLoginBlockService.isBlocked(any())).thenReturn(true);
+
+    var response = authService.login(request("kakao", null, null));
+
+    assertThat(response.getAccessToken()).isNull();
+    verify(memberRepository, never()).save(any(Member.class));
   }
 
   // ===== 공격 =====

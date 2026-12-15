@@ -1,10 +1,14 @@
 package com.romrom.storage.service;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.Cursor;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -36,5 +40,26 @@ public class ImageUploadOwnerStore {
   public Optional<UUID> findUploaderId(String fileName) {
     return Optional.ofNullable(stringRedisTemplate.opsForValue().get(UPLOADER_KEY_PREFIX + fileName))
         .map(UUID::fromString);
+  }
+
+  // 파일 삭제 후 기록 제거
+  public void forget(String fileName) {
+    stringRedisTemplate.delete(UPLOADER_KEY_PREFIX + fileName);
+  }
+
+  // 탈퇴: 해당 회원 기록 전체 제거 (SCAN, 기록은 30일 보관이라 범위가 작음)
+  public void forgetRecordsOf(UUID memberId) {
+    ScanOptions scanOptions = ScanOptions.scanOptions().match(UPLOADER_KEY_PREFIX + "*").count(500).build();
+    List<String> keysToDelete = new ArrayList<>();
+    try (Cursor<String> cursor = stringRedisTemplate.scan(scanOptions)) {
+      while (cursor.hasNext()) {
+        String key = cursor.next();
+        if (memberId.toString().equals(stringRedisTemplate.opsForValue().get(key))) {
+          keysToDelete.add(key);
+        }
+      }
+    }
+    keysToDelete.forEach(stringRedisTemplate::delete);
+    log.info("[image upload] records removed : memberId={}, count={}", memberId, keysToDelete.size());
   }
 }

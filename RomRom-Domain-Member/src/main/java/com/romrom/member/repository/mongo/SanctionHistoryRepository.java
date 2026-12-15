@@ -1,5 +1,6 @@
 package com.romrom.member.repository.mongo;
 
+import com.romrom.common.constant.SanctionType;
 import com.romrom.member.entity.mongo.SanctionHistory;
 import java.util.List;
 import java.util.Optional;
@@ -33,4 +34,6 @@ public interface SanctionHistoryRepository extends MongoRepository<SanctionHisto
   Page<SanctionHistory> findByMemberId(UUID memberId, Pageable pageable);
 
   void deleteAllByMemberId(UUID memberId);
+
+  void deleteAllByMemberIdAndSanctionTypeNot(UUID memberId, SanctionType sanctionType);
 }

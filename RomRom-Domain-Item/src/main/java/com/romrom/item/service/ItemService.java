@@ -270,10 +270,9 @@ public class ItemService {
     // 해당 멤버의 모든 아이템 ID 조회
     List<UUID> itemIds = itemRepository.findAllIdsByMemberId(memberId);
 
-    // 각 아이템의 임베딩 일괄 삭제
+    // 각 아이템의 임베딩 일괄 삭제 (좋아요 이력은 MongoDB라 커밋 후 정리 작업에서 삭제)
     if (!itemIds.isEmpty()) {
       embeddingService.deleteItemEmbeddings(itemIds);
-      likeHistoryRepository.deleteAllByItemIdIn(itemIds);
     }
 
     // 숨긴 물품 이력 삭제
@@ -281,7 +280,7 @@ public class ItemService {
 
     // 아이템 Soft Delete 처리
     itemRepository.softDeleteAllByMemberId(memberId);
-    log.debug("회원 탈퇴에 따른 임베딩, 좋아요 이력, 이미지 및 아이템 일괄 정리 완료: memberId={}, count={}", memberId, itemIds.size());
+    log.debug("회원 탈퇴에 따른 임베딩, 이미지 및 아이템 일괄 정리 완료: memberId={}, count={}", memberId, itemIds.size());
   }
 
   /**

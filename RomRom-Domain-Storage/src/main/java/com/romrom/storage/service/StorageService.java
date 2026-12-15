@@ -95,7 +95,10 @@ public class StorageService {
               return new CustomException(ErrorCode.ACCESS_DENIED);
             }))
         .toList();
-    deletableImages.forEach(StoredImage::delete);
+    deletableImages.forEach(image -> {
+      image.delete();
+      imageUploadOwnerStore.forget(image.fileName());
+    });
     log.info("[image delete] deleted : memberId={}, fileCount={}", memberId, deletableImages.size());
   }
 
@@ -106,9 +109,17 @@ public class StorageService {
     for (String imageUrl : imageUrls) {
       findStoredImage(imageUrl)
           .filter(image -> imageDeletionGuard.canDeleteAfterRemoval(image.fileName(), memberId))
-          .ifPresentOrElse(StoredImage::delete,
+          .ifPresentOrElse(image -> {
+                image.delete();
+                imageUploadOwnerStore.forget(image.fileName());
+              },
               () -> log.warn("[image cleanup] kept : memberId={}, url={}", memberId, toLogSafeText(imageUrl)));
     }
+  }
+
+  // 탈퇴 회원의 업로드 기록 제거
+  public void forgetUploadsOf(UUID memberId) {
+    imageUploadOwnerStore.forgetRecordsOf(memberId);
   }
 
   /**

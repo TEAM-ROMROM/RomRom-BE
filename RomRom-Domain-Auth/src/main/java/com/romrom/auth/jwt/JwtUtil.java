@@ -253,6 +253,11 @@ public class JwtUtil {
     Claims claims = getClaims(token);
     CustomUserDetails userDetails = customUserDetailsService.loadUserByUsername(claims.getSubject());
     Member member = userDetails.getMember();
+    // 탈퇴 비식별된 행: Redis 폐기 표시와 무관하게 DB 상태만으로 거부
+    if (member.wasErasedAfterWithdrawal()) {
+      log.warn("[jwt] rejected : withdrawn member, memberId={}", member.getMemberId());
+      throw new CustomException(ErrorCode.TOKEN_BLACKLISTED);
+    }
     if (isIssuedBeforeMemberCreated(claims, member)) {
       log.warn("[jwt] rejected 404 : legacy token issued before member was created, memberId={}", member.getMemberId());
       throw new CustomException(ErrorCode.MEMBER_NOT_FOUND);

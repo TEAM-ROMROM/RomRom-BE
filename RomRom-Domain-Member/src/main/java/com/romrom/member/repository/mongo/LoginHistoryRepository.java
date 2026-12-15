@@ -2,6 +2,7 @@ package com.romrom.member.repository.mongo;
 
 import com.romrom.common.constant.LoginResult;
 import com.romrom.member.entity.mongo.LoginHistory;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -21,4 +22,6 @@ public interface LoginHistoryRepository extends MongoRepository<LoginHistory, St
   long countByMemberId(UUID memberId);
 
   long countByMemberIdAndLoginResult(UUID memberId, LoginResult loginResult);
+
+  List<LoginHistory> findAllByMemberId(UUID memberId);
 }

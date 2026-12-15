@@ -37,6 +37,9 @@ public interface MemberReportRepository extends JpaRepository<MemberReport, UUID
 
   long countByTargetMember(Member targetMember);
 
+  // 탈퇴 회원 대상 신고 전체 (보관 기간 만료 파기용)
+  List<MemberReport> findAllByTargetMember(Member targetMember);
+
   // === Admin 360 View 전용 ===
   @EntityGraph(attributePaths = {"targetMember", "reporter", "memberReportReasons"})
   Page<MemberReport> findByTargetMemberOrderByCreatedDateDesc(Member targetMember, Pageable pageable);

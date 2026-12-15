@@ -145,6 +145,25 @@ class StorageServiceDeletionTest {
   }
 
   @Test
+  void deletedFileLeavesNoUploaderRecord() {
+    storageService.deleteUnreferencedImages(List.of(URL), CALLER);
+    verify(uploadOwnerStore).forget(FILE_NAME);
+  }
+
+  @Test
+  void keptFileKeepsItsUploaderRecord() {
+    when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(OTHER));
+    storageService.deleteUnreferencedImages(List.of(URL), CALLER);
+    verify(uploadOwnerStore, org.mockito.Mockito.never()).forget(any());
+  }
+
+  @Test
+  void withdrawalForgetsEveryUploadRecordOfTheMember() {
+    storageService.forgetUploadsOf(CALLER);
+    verify(uploadOwnerStore).forgetRecordsOf(CALLER);
+  }
+
+  @Test
   void uploadRecordsTheUploaderByFileName() {
     StorageService uploadingService = org.mockito.Mockito.spy(storageService);
     org.mockito.Mockito.doReturn(com.romrom.storage.dto.StorageResponse.builder().imageUrls(List.of(URL)).build())

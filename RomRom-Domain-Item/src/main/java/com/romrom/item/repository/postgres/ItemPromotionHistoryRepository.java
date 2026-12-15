@@ -23,4 +23,6 @@ public interface ItemPromotionHistoryRepository extends JpaRepository<ItemPromot
   // 관리자: 물품 롬업 이력 (최신순, 실행 회원 포함)
   @Query("SELECT h FROM ItemPromotionHistory h JOIN FETCH h.member WHERE h.item.itemId = :itemId ORDER BY h.promotionStartedAt DESC")
   List<ItemPromotionHistory> findAllByItemIdForAdmin(@Param("itemId") UUID itemId);
+
+  void deleteAllByMemberMemberId(UUID memberId);
 }

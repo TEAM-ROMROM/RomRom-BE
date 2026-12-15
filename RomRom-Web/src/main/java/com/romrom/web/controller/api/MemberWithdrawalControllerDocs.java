@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public interface MemberWithdrawalControllerDocs {
 
   @ApiChangeLogs({
+      @ApiChangeLog(date = "2026.12.15", author = Author.SUHSAECHAN, issueNumber = 881, description = "탈퇴 시 법정 보관 대상 외 개인정보 파기·비식별"),
       @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 862, description = "탈퇴 사유(withdrawalReason·withdrawalReasonDetail, 선택) 수집, 진행 중 거래 자동 CANCELED, 탈퇴 기록 저장"),
       @ApiChangeLog(date = "2025.04.04", author = Author.BAEKJIHOON, issueNumber = 69, description = "@SoftDelete 제거 및 수동 softDelete 구현"),
       @ApiChangeLog(date = "2025.03.27", author = Author.BAEKJIHOON, issueNumber = 69, description = "회원 탈퇴 init"),
@@ -33,10 +34,15 @@ public interface MemberWithdrawalControllerDocs {
 
             ## 처리 로직
             0. 진행 중 거래(PENDING·CHATTING·TRADE_COMPLETE_REQUESTED, 보낸·받은 요청 모두) CANCELED + 탈퇴 기록 저장 (사유 미전송이면 사유 null)
-            1. 회원 관련 데이터 삭제 (이메일, 닉네임 초기화)
-            2. 회원이 등록한 물품 및 관련 데이터 삭제
-            3. 인증 관련 토큰 비활성화
-            4. 회원 정보 삭제 (소프트 딜리트)
+            1. 파기: 푸시 토큰, 알림 기록, 차단, 조회·관심·롬업 이력, 위치, 선호 카테고리, 키워드 알림
+            2. 물품: 삭제 표시 + 설명·거래 위치·사진 삭제 (물품명·카테고리는 상대방 교환 내역용 유지)
+            3. 회원 행: 회원 ID·닉네임만 유지 (이메일, 로그인 식별자·방식, 프로필 사진 등 삭제), 인증 토큰 비활성화
+            4. 커밋 후 정리 작업 (실패하면 끝날 때까지 자동 재시도, 5일 넘게 남으면 오류 로그로 알림)
+               - 채팅방 나가기, AI 처리 기록·좋아요 이력·제재 이력 삭제, 채팅 사진과 위치·파일·Firebase 계정 삭제
+               - 다른 회원이 함께 쓰는 파일은 삭제하지 않음
+               - 접속 기록은 3개월이 안 된 로그인 시각·IP만 분리 보관 후 자동 삭제 (통신비밀보호법 시행령 제41조)
+            5. 나를 대상으로 한 신고는 탈퇴 후 1년 보관 뒤 자동 삭제
+            6. 강제 탈퇴일 때만 재가입 차단용 암호화 식별값을 1년 보관 (자발적 탈퇴는 남기지 않음)
 
             ## 반환값
             - 성공 시 상태코드 200 (OK)와 빈 응답 본문

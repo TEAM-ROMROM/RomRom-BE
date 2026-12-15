@@ -341,4 +341,10 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       SENT_BY_MEMBER_CONDITION)
   List<TradeRequestHistory> findAllSentListByGiveItemMemberId(
       @Param("memberId") UUID memberId, @Param("shouldIncludeRejected") boolean shouldIncludeRejected);
+
+  // 탈퇴 회원이 보낸 요청의 한 줄 메시지 삭제 (#881)
+  @Modifying
+  @Query("UPDATE TradeRequestHistory t SET t.requestMessage = null WHERE t.giveItem IN "
+      + "(SELECT i FROM Item i WHERE i.member.memberId = :memberId)")
+  void eraseRequestMessagesBySenderId(@Param("memberId") UUID memberId);
 }

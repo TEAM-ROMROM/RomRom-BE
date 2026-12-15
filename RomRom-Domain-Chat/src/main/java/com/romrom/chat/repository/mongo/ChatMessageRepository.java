@@ -40,6 +40,7 @@ public interface ChatMessageRepository extends MongoRepository<ChatMessage, Stri
   })
   List<ChatMessage> findLatestMessageForChatRooms(List<UUID> chatRoomIds);
 
+  List<ChatMessage> findAllBySenderId(UUID senderId);
   // 파일 삭제 권한 확인: 주소가 정규식과 일치하는 사진 메시지
   @Query("{ 'imageUrls': { '$regex': ?0 } }")
   List<ChatMessage> findByImageUrlsMatching(String imageUrlRegex);

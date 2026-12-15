@@ -71,6 +71,10 @@ public class Member extends BasePostgresEntity implements ProfileOwned {
 
   private LocalDateTime lastActiveAt;  // 마지막 활동 시간
 
+  // 탈퇴 비식별 처리 시각 (신고 기록 1년 보관 기준, 탈퇴 전·이전 방식 탈퇴 회원은 null)
+  @JsonIgnore
+  private LocalDateTime withdrawnAt;
+
   @Transient
   private Boolean isOnline;            // 온라인 상태 여부 (서버 저장 X)
 
@@ -220,6 +224,39 @@ public class Member extends BasePostgresEntity implements ProfileOwned {
     this.isMarketingInfoAgreed = isAgreed;
     this.marketingConsentChangedAt = changedAt;
     this.marketingConsentRemindedAt = null;
+  }
+
+  /**
+   * 탈퇴 비식별: 거래 상대 화면용 회원 ID·닉네임만 유지, 식별 정보·동의 값 삭제 (#881)
+   * 상태 값(isDeleted, accountStatus)은 탈퇴 흐름에서 별도 설정
+   */
+  // 탈퇴 비식별이 끝난 껍데기 행 (로그인·토큰으로 되살릴 수 없음, 이름은 Jackson 직렬화 대상 아님)
+  public boolean wasErasedAfterWithdrawal() {
+    return Boolean.TRUE.equals(isDeleted) && accountStatus == AccountStatus.DELETE_ACCOUNT
+        && email == null && firebaseUid == null && socialPlatform == null;
+  }
+
+  public void eraseWithdrawnPersonalData() {
+    // 탈퇴 후 보관 기간(신고 1년) 기준 시각
+    this.withdrawnAt = LocalDateTime.now();
+    this.email = null;
+    this.firebaseUid = null;
+    this.socialPlatform = null;
+    this.profileUrl = null;
+    this.password = null;
+    this.lastActiveAt = null;
+    this.searchRadiusInMeters = null;
+    this.suspendReason = null;
+    this.suspendedAt = null;
+    this.suspendedUntil = null;
+    this.isMarketingInfoAgreed = false;
+    this.marketingConsentChangedAt = null;
+    this.marketingConsentRemindedAt = null;
+    this.isActivityNotificationAgreed = false;
+    this.isChatNotificationAgreed = false;
+    this.isContentNotificationAgreed = false;
+    this.isTradeNotificationAgreed = false;
+    this.totalLikeCount = 0;
   }
 
   public void increaseTotalLikeCount() {

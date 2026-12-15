@@ -6,7 +6,9 @@ import com.romrom.chat.entity.postgres.ChatRoom;
 import com.romrom.chat.repository.mongo.ChatMessageRepository;
 import com.romrom.chat.repository.mongo.ChatUserStateRepository;
 import com.romrom.chat.repository.postgres.ChatRoomRepository;
+import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.constant.TradeStatus;
+import com.romrom.common.event.WithdrawnMemberRoomAbandonedEvent;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 
@@ -364,16 +366,28 @@ public class ChatRoomService {
 
     // 내 removed가 원자적으로 확정된 뒤 상대방 상태를 다시 읽는다.
     ChatUserState opponentState = chatUserStateRepository.findByChatRoomIdAndMemberIdNot(roomId, myId)
-        .orElseThrow(() -> new CustomException(ErrorCode.CHAT_USER_STATE_NOT_FOUND));
+        .orElse(null);
 
-    if (opponentState.isDeleted()) {      // 상대방도 이미 나감 -> soft delete 표시 (배치가 나중에 아카이브 후 물리삭제)
+    // 상대 상태가 없거나 상대도 이미 나감 -> soft delete 표시 (배치가 나중에 아카이브 후 물리삭제)
+    if (opponentState == null || opponentState.isDeleted()) {
       // room은 validateChatRoomMember / findAllBy... 로 조회된 managed 엔티티이므로 save로 deletedAt 반영
       room.softDelete();
       chatRoomRepository.save(room);
       log.debug("양쪽 모두 나가 채팅방을 soft delete 표시했습니다. roomId={}", roomId);
+      publishIfWithdrawnMemberRoom(room, myId);
     } else {                              // 상대방은 아직 남아있음 -> 시스템 메시지만 전송 (내 상태는 위에서 이미 removed)
       log.debug("상대방이 남아있어 내 상태만 삭제 표시했습니다. roomId={}, myId={}", roomId, myId);
       chatMessageService.sendSystemMessage(room, myId, opponentState);
+    }
+  }
+
+  // 상대가 탈퇴 회원인 방에서 남은 회원까지 나감 > 탈퇴 회원 메시지 파기 요청 (#881)
+  private void publishIfWithdrawnMemberRoom(ChatRoom room, UUID leaverId) {
+    Member otherMember = room.getTradeSender().getMemberId().equals(leaverId)
+        ? room.getTradeReceiver()
+        : room.getTradeSender();
+    if (otherMember.getAccountStatus() == AccountStatus.DELETE_ACCOUNT) {
+      eventPublisher.publishEvent(new WithdrawnMemberRoomAbandonedEvent(otherMember.getMemberId()));
     }
   }
 

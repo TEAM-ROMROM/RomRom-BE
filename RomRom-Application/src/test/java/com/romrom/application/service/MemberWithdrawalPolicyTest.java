@@ -46,6 +46,7 @@ class MemberWithdrawalPolicyTest {
   @Mock private JwtUtil jwtUtil;
   @Mock private TradeRequestHistoryRepository tradeRequestHistoryRepository;
   @Mock private MemberWithdrawalHistoryRepository memberWithdrawalHistoryRepository;
+  @Mock private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
   @Mock private HttpServletRequest httpServletRequest;
   @InjectMocks private MemberApplicationService memberApplicationService;
 
@@ -63,6 +64,8 @@ class MemberWithdrawalPolicyTest {
     assertEquals(MemberWithdrawalReason.NO_WANTED_ITEMS, savedHistory.getWithdrawalReason());
     assertEquals("원하는 물건이 없어요", savedHistory.getWithdrawalReasonDetail());
     assertEquals(2, savedHistory.getCanceledTradeRequestCount());
+    assertEquals(new UUID(0L, 0L), savedHistory.getMemberId());
+    verify(withdrawnMemberRecordPurgeService).purge(request.getMember());
     verify(memberRepository).deleteByMemberId(memberId);
   }
 
@@ -88,6 +91,14 @@ class MemberWithdrawalPolicyTest {
     assertEquals(ErrorCode.TOO_LONG_WITHDRAWAL_REASON_DETAIL, exception.getErrorCode());
     verify(tradeRequestHistoryRepository, never()).cancelAllOngoingByMemberId(any());
     verify(memberRepository, never()).deleteByMemberId(any());
+  }
+
+  @Test
+  @DisplayName("탈퇴 트랜잭션 안에서는 MongoDB 쓰기(제재 이력 삭제, 채팅방 나가기) 없음 > 커밋 후 작업으로 처리")
+  void doesNotWriteMongoBeforeCommit() {
+    memberApplicationService.deleteMember(buildRequest(null, null), httpServletRequest);
+
+    org.mockito.Mockito.verifyNoInteractions(sanctionHistoryRepository, chatRoomService);
   }
 
   private MemberRequest buildRequest(MemberWithdrawalReason withdrawalReason, String withdrawalReasonDetail) {
