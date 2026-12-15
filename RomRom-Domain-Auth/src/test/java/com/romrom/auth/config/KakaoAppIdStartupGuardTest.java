@@ -14,6 +14,7 @@ class KakaoAppIdStartupGuardTest {
       "prod, abc123, true",
       "prod, '12 3', true",
       "prod, 123456, false",
+      "prod, 1198813, false",
       "test, '', false",
       "dev, abc, false"
   })

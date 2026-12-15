@@ -18,6 +18,11 @@ class KakaoAppIdSettingTest {
   }
 
   @Test
+  void committedValueIsNumericSoProdStarts() throws Exception {
+    assertThat(environment(Map.of()).getProperty("kakao.app-id")).matches("[0-9]+");
+  }
+
+  @Test
   void environmentVariableOverridesTheCommittedValue() throws Exception {
     assertThat(environment(Map.of("KAKAO_APP_ID", "12345")).getProperty("kakao.app-id")).isEqualTo("12345");
   }

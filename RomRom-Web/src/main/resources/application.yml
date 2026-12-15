@@ -72,10 +72,9 @@ spring:
     pathmatch:
       matching-strategy: ant_path_matcher
 
-# 카카오 개발자 콘솔의 숫자 앱 ID (비밀 아님). 값은 아래 기본값 자리에 기입, 환경 변수 KAKAO_APP_ID로 덮어쓰기
-# 비어 있으면 발급 앱 확인 생략, 이메일로 기존 회원 연결 안 함
+# 카카오 앱 ID (비밀값 아님, 환경 변수 KAKAO_APP_ID 로 덮어씀, prod 는 숫자 필수)
 kakao:
-  app-id: ${KAKAO_APP_ID:}
+  app-id: ${KAKAO_APP_ID:1198813}
 
 springdoc:
   servers:
