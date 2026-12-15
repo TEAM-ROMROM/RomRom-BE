@@ -33,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 탈퇴 회원 PostgreSQL 기록: 파기, 자유 입력 비우기, 회원 행 비식별 (#881)
  * 호출 측 탈퇴 트랜잭션 안에서 실행 > MongoDB·파일·Firebase는 같은 트랜잭션에 작업으로 저장해 커밋 후 정리
- * 탈퇴 회원 대상 신고는 보관 여부 결정 전이라 그대로 둠
+ * 탈퇴 회원 대상 신고는 여기서 지우지 않음 (탈퇴 후 1년 뒤 WithdrawnMemberReportRetentionService 가 파기)
  */
 @Service
 @RequiredArgsConstructor
