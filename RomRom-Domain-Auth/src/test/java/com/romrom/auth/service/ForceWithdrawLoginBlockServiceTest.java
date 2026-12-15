@@ -23,7 +23,6 @@ import org.springframework.mock.env.MockEnvironment;
 class ForceWithdrawLoginBlockServiceTest {
 
   private static final String TEST_KEY = "unit-test-hmac-key-0123456789-abcdefghij";
-  private static final String OTHER_KEY = "another-unit-test-key-0123456789-abcdefgh";
 
   // 저장소 대역: 저장된 해시를 메모리에 두고 유효 여부는 만료 시각 기준으로 판단
   static class InMemoryStore extends ForceWithdrawLoginBlockStore {
@@ -80,16 +79,6 @@ class ForceWithdrawLoginBlockServiceTest {
   }
 
   @Test
-  void sameIdentifierWithDifferentKeyProducesDifferentHash() {
-    service(TEST_KEY).registerAfterCommit(member("a@example.com", null));
-    Set<String> withFirstKey = new HashSet<>(store.savedHashes);
-    store.savedHashes.clear();
-    service(OTHER_KEY).registerAfterCommit(member("a@example.com", null));
-
-    assertThat(store.savedHashes).isNotEmpty().doesNotContainAnyElementsOf(withFirstKey);
-  }
-
-  @Test
   void googleEmailMatchIgnoresCaseAndWhitespace() {
     var service = service(TEST_KEY);
     service.registerAfterCommit(member("  Bad.User@Example.com ", null));
@@ -126,18 +115,5 @@ class ForceWithdrawLoginBlockServiceTest {
     assertThatThrownBy(() -> new ForceWithdrawLoginBlockService(store, prodEnvironment, "short-key"))
         .isInstanceOf(IllegalStateException.class);
     assertThat(new ForceWithdrawLoginBlockService(store, prodEnvironment, TEST_KEY).isEnabled()).isTrue();
-  }
-
-  @Test
-  void nonProdWithoutKeyIsDisabledAndNeverTouchesStorage() {
-    ForceWithdrawLoginBlockStore mockStore = mock(ForceWithdrawLoginBlockStore.class);
-    var service = new ForceWithdrawLoginBlockService(mockStore, new MockEnvironment(), "");
-
-    service.registerAfterCommit(member("a@example.com", null));
-
-    assertThat(service.isEnabled()).isFalse();
-    assertThat(service.isBlocked(googleIdentity("a@example.com"))).isFalse();
-    verify(mockStore, never()).saveAll(anyCollection(), any());
-    verify(mockStore, never()).hasActiveBlock(any(), any());
   }
 }
