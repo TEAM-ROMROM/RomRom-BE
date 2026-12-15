@@ -121,4 +121,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
       + "WHERE is_deleted = false AND COALESCE(role, '') <> 'ROLE_ADMIN' GROUP BY COALESCE(social_platform, 'UNKNOWN')",
       nativeQuery = true)
   List<GroupCountProjection> countGroupedBySocialPlatform();
+
+  // 파일 삭제 권한 확인: 프로필 사진으로 쓰는 회원
+  List<Member> findByProfileUrlEndingWith(String urlSuffix);
 }

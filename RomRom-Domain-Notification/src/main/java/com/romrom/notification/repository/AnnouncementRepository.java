@@ -12,4 +12,7 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, UUID
   Page<Announcement> findAllByOrderByCreatedDateDesc(Pageable pageable);
 
   Optional<Announcement> findByAnnouncementId(UUID announcementId);
+
+  // 파일 삭제 권한 확인
+  boolean existsByImageUrlEndingWith(String urlSuffix);
 }

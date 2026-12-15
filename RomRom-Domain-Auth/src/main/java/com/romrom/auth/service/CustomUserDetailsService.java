@@ -5,6 +5,8 @@ import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.member.entity.Member;
 import com.romrom.member.repository.MemberRepository;
+import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -16,6 +18,9 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class CustomUserDetailsService implements UserDetailsService {
 
+  private static final Pattern MEMBER_ID_PATTERN =
+      Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
   private final MemberRepository memberRepository;
 
   @Override
@@ -25,7 +30,10 @@ public class CustomUserDetailsService implements UserDetailsService {
       throw new CustomException(ErrorCode.MEMBER_NOT_FOUND);
     }
 
-    Member savedMember = memberRepository.findByEmail(username)
+    // 토큰 subject: memberId (옛 토큰은 email)
+    Member savedMember = (MEMBER_ID_PATTERN.matcher(username).matches()
+        ? memberRepository.findById(UUID.fromString(username))
+        : memberRepository.findByEmail(username))
         .orElseThrow(() -> new CustomException(ErrorCode.MEMBER_NOT_FOUND));
     return new CustomUserDetails(savedMember);
   }

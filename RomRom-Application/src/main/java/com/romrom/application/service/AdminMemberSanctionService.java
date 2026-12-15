@@ -2,6 +2,8 @@ package com.romrom.application.service;
 
 import static com.romrom.auth.jwt.JwtUtil.REFRESH_KEY_PREFIX;
 
+import com.romrom.auth.jwt.JwtUtil;
+
 import com.romrom.application.dto.AdminRequest;
 import com.romrom.application.dto.AdminResponse;
 import com.romrom.application.dto.BulkActionResult;
@@ -57,6 +59,7 @@ public class AdminMemberSanctionService {
   private final ChatMessageReportRepository chatMessageReportRepository;
   private final SanctionHistoryRepository sanctionHistoryRepository;
   private final RedisTemplate<String, Object> redisTemplate;
+  private final JwtUtil jwtUtil;
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
   private final AdminItemDeletionService adminItemDeletionService;
   private final MemberService memberService;
@@ -153,6 +156,7 @@ public class AdminMemberSanctionService {
 
     String refreshTokenRedisKey = REFRESH_KEY_PREFIX + targetMember.getMemberId();
     redisTemplate.delete(refreshTokenRedisKey);
+    jwtUtil.revokeAllTokensOfMember(targetMember.getMemberId());
 
     if (request.getReportId() != null) {
       updateReportStatusToCompleted(request);
@@ -248,6 +252,7 @@ public class AdminMemberSanctionService {
     // 토큰 무효화 (RefreshToken 삭제)
     String refreshTokenRedisKey = REFRESH_KEY_PREFIX + targetMemberId;
     redisTemplate.delete(refreshTokenRedisKey);
+    jwtUtil.revokeAllTokensOfMember(targetMemberId);
 
     log.info("관리자 강제탈퇴 완료: targetMemberId={}, executorAdminId={}, reason={}",
         targetMemberId, executorAdminId, forceWithdrawReason);

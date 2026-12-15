@@ -43,6 +43,10 @@ public interface StorageControllerDocs {
           - **`imageUrls`**: 삭제할 사진 파일 경로 목록
           
           ## 반환값 (없음)
+          
+          ## 에러코드
+          - **`ACCESS_DENIED`**: 본인이 올렸거나 본인만 쓰는 파일이 아님 (하나라도 해당하면 전체 거부)
+          - **`INVALID_FILE_REQUEST`**: 주소 목록이 비어 있음
           """
   )
   ResponseEntity<Void> deleteImages(

@@ -2,6 +2,7 @@ package com.romrom.auth.dto;
 
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
+import com.romrom.common.privacy.ViewerPrincipal;
 import com.romrom.member.entity.Member;
 import java.security.Principal;
 import java.time.LocalDateTime;
@@ -17,7 +18,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 @Getter
 @Slf4j
-public class CustomUserDetails implements UserDetails, Principal {
+public class CustomUserDetails implements UserDetails, Principal, ViewerPrincipal {
 
   private final Member member;
   private LocalDateTime expiresAt;
@@ -44,7 +45,8 @@ public class CustomUserDetails implements UserDetails, Principal {
 
   @Override
   public String getUsername() {
-    return member.getEmail(); // email로 username 사용
+    // 화면·로그 표시용 (토큰 subject 아님), email 없는 회원은 memberId
+    return member.getEmail() != null ? member.getEmail() : getMemberId();
   }
 
   @Override
@@ -77,7 +79,8 @@ public class CustomUserDetails implements UserDetails, Principal {
 
   @Override
   public String getName() {
-    return member.getEmail();
+    // STOMP 사용자 목적지 키 (email 없는 회원 포함)
+    return getMemberId();
   }
 
   public void validateExpiration() {
