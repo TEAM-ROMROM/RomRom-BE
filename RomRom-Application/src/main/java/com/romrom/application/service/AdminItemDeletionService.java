@@ -152,6 +152,6 @@ public class AdminItemDeletionService {
         .map(ItemImage::getImageUrl)
         .toList();
     itemImageRepository.deleteAllByItem(item);
-    itemService.deleteStorageImagesAfterCommit(imageUrlsToDelete, item.getItemId());
+    itemService.deleteStorageImagesAfterCommit(imageUrlsToDelete, item.getItemId(), item.getMember().getMemberId());
   }
 }

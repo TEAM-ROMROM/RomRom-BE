@@ -32,7 +32,7 @@ public class StorageController implements StorageControllerDocs {
   public ResponseEntity<StorageResponse> uploadImages(
       @AuthenticationPrincipal CustomUserDetails customUserDetails,
       @ModelAttribute StorageRequest request) {
-    return ResponseEntity.ok(storageService.saveImages(request));
+    return ResponseEntity.ok(storageService.saveImages(request, customUserDetails.getMember().getMemberId()));
   }
 
   @Override
@@ -41,7 +41,7 @@ public class StorageController implements StorageControllerDocs {
   public ResponseEntity<Void> deleteImages(
       @AuthenticationPrincipal CustomUserDetails customUserDetails,
       @ModelAttribute StorageRequest request) {
-    storageService.deleteImages(request);
+    storageService.deleteImagesOfMember(request, customUserDetails.getMember().getMemberId());
     return ResponseEntity.ok().build();
   }
 }

@@ -2,7 +2,6 @@ package com.romrom.chat.stomp.interceptor;
 
 import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.auth.jwt.JwtUtil;
-import com.romrom.auth.service.CustomUserDetailsService;
 import com.romrom.chat.stomp.presence.ChatSessionPresenceRegistry;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
@@ -29,7 +28,6 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
   public static final String SESSION_USER_KEY = "user";
 
   private final JwtUtil jwtUtil;
-  private final CustomUserDetailsService customUserDetailsService;
   private final ChatSessionPresenceRegistry chatSessionPresenceRegistry;
 
   @Override
@@ -89,7 +87,7 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
       log.error("토큰이 유효하지 않습니다.");
       throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
     }
-    CustomUserDetails customUserDetails = customUserDetailsService.loadUserByUsername(jwtUtil.getUsername(token));
+    CustomUserDetails customUserDetails = (CustomUserDetails) jwtUtil.getAuthentication(token).getPrincipal();
     customUserDetails.confirmExpire(jwtUtil.getRemainingValidationMilliSecond(token));
     accessor.setUser(customUserDetails); // StompHeaderAccessor의 setUser()는 principal 타입 -> getName() 밖에 못함
     // 그러나 MessageMapping 에서 스프링이 user를 자동으로 넣어주므로 이 메서드는 꼭 필요함

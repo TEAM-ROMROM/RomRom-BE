@@ -1,5 +1,6 @@
 package com.romrom.item.repository.postgres;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.ItemImage;
 import java.util.List;
@@ -35,5 +36,7 @@ public interface ItemImageRepository extends JpaRepository<ItemImage, UUID> {
   @Modifying
   void deleteAllByItem_ItemIdIn(List<UUID> itemIds);
 
-  boolean existsByImageUrlEndingWith(String imageUrlSuffix);
+  // 파일 삭제 권한 확인: 물품 소유자까지 함께 조회 (트랜잭션 밖 접근)
+  @EntityGraph(attributePaths = {"item", "item.member"})
+  List<ItemImage> findAllByImageUrlEndingWith(String urlSuffix);
 }

@@ -81,6 +81,7 @@ public class MemberApplicationService {
         String key = REFRESH_KEY_PREFIX + memberId;
         String accessToken = jwtUtil.extractAccessToken(httpServletRequest);
         jwtUtil.deactivateToken(accessToken, key);
+        jwtUtil.revokeAllTokensOfMember(memberId); // 다른 기기 토큰 포함
 
         // 5. 회원 삭제
         memberRepository.deleteByMemberId(memberId);

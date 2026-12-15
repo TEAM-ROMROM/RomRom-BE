@@ -27,7 +27,6 @@ import com.romrom.member.repository.MemberRepository;
 import com.romrom.member.service.MemberBlockService;
 import com.romrom.member.service.MemberLocationVerificationService;
 import com.romrom.notification.event.ItemLikedEvent;
-import com.romrom.storage.dto.StorageRequest;
 import com.romrom.storage.service.StorageService;
 import com.romrom.storage.util.FileUtil;
 import java.util.ArrayList;
@@ -177,7 +176,7 @@ public class ItemService {
     List<String> removedImageUrls = existingImageUrls.stream()
         .filter(url -> !newImageUrls.contains(url))
         .toList();
-    deleteStorageImagesAfterCommit(removedImageUrls, item.getItemId());
+    deleteStorageImagesAfterCommit(removedImageUrls, item.getItemId(), item.getMember().getMemberId());
   }
 
   // 물품 삭제
@@ -376,18 +375,18 @@ public class ItemService {
    * 저장소 이미지 파일 삭제를 커밋 이후로 예약 (롤백 시 DB가 이미 지운 파일을 가리키는 문제 방지)
    * 트랜잭션 밖 호출이면 즉시 삭제
    */
-  public void deleteStorageImagesAfterCommit(List<String> imageUrls, UUID itemId) {
+  public void deleteStorageImagesAfterCommit(List<String> imageUrls, UUID itemId, UUID ownerMemberId) {
     if (imageUrls.isEmpty()) {
       return;
     }
     if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-      deleteStorageImages(imageUrls, itemId);
+      deleteStorageImages(imageUrls, itemId, ownerMemberId);
       return;
     }
     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCommit() {
-        deleteStorageImages(imageUrls, itemId);
+        deleteStorageImages(imageUrls, itemId, ownerMemberId);
       }
     });
   }
@@ -397,10 +396,10 @@ public class ItemService {
   /**
    * 저장소 이미지 파일 삭제, 실패 시 경고만 (고아 파일은 스케줄러에서 정리)
    */
-  private void deleteStorageImages(List<String> imageUrls, UUID itemId) {
+  private void deleteStorageImages(List<String> imageUrls, UUID itemId, UUID ownerMemberId) {
     try {
-      storageService.deleteImages(StorageRequest.builder().imageUrls(imageUrls).build());
-      log.debug("물품 이미지 파일 삭제 완료: itemId={}, deletedCount={}", itemId, imageUrls.size());
+      storageService.deleteUnreferencedImages(imageUrls, ownerMemberId);
+      log.debug("물품 이미지 파일 정리 완료: itemId={}, removedCount={}", itemId, imageUrls.size());
     } catch (Exception storageDeleteException) {
       log.warn("물품 이미지 파일 삭제 실패 (스케줄러에서 정리 예정): itemId={}, error={}", itemId, storageDeleteException.getMessage());
     }

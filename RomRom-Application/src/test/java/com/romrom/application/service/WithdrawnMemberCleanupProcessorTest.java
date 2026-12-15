@@ -90,6 +90,7 @@ class WithdrawnMemberCleanupProcessorTest {
     verify(chatRoomService).deleteAllChatRoomsByMemberId(memberId);
     verify(sanctionHistoryRepository).deleteAllByMemberIdAndSanctionTypeNot(memberId, SanctionType.FORCE_WITHDRAW);
     verify(withdrawnMemberFileRemover).delete("url-1", memberId);
+    verify(withdrawnMemberFileRemover).forgetUploadRecords(memberId);
     verify(firebaseAccountRemover).remove("kakao:123", "user@example.com");
     verify(cleanupTaskRepository).delete(task);
   }

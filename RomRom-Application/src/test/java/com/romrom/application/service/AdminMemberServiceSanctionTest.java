@@ -62,6 +62,7 @@ class AdminMemberServiceSanctionTest {
   @Mock private LoginHistoryRepository loginHistoryRepository;
   @Mock private TradeRequestHistoryRepository tradeRequestHistoryRepository;
   @Mock private MemberService memberService;
+  @Mock private com.romrom.auth.jwt.JwtUtil jwtUtil;
 
   @Mock private WithdrawnMemberRecordPurgeService withdrawnMemberRecordPurgeService;
   @Mock private ChatRoomService chatRoomService;
@@ -202,6 +203,7 @@ class AdminMemberServiceSanctionTest {
     ArgumentCaptor<SanctionHistory> sanctionCaptor = ArgumentCaptor.forClass(SanctionHistory.class);
     verify(sanctionHistoryRepository).save(sanctionCaptor.capture());
     assertEquals(SanctionType.FORCE_WITHDRAW, sanctionCaptor.getValue().getSanctionType());
+    verify(jwtUtil).revokeAllTokensOfMember(targetMember.getMemberId());
   }
 
   private Member memberWithRole(Role role) {

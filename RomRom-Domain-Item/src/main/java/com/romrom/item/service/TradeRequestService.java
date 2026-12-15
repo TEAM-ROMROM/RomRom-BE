@@ -127,10 +127,17 @@ public class TradeRequestService {
       .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
     UUID requesterId = history.getGiveItem().getMember().getMemberId();
     UUID requestedMemberId = history.getTakeItem().getMember().getMemberId();
+    // 당사자 확인 (요청한 사람, 받은 사람)
+    UUID viewerMemberId = request.getMember().getMemberId();
+    if (!viewerMemberId.equals(requesterId) && !viewerMemberId.equals(requestedMemberId)) {
+      log.warn("[trade get] rejected 403 : memberId={}, tradeRequestHistoryId={}", viewerMemberId,
+          request.getTradeRequestHistoryId());
+      throw new CustomException(ErrorCode.TRADE_ACCESS_FORBIDDEN);
+    }
     memberBlockService.verifyNotBlocked(requesterId, requestedMemberId);
 
     // 요청 받은 사람이 조회 시 isNew = false + 최초 확인 시각 기록
-    if (request.getMember().getMemberId().equals(requestedMemberId)) {
+    if (viewerMemberId.equals(requestedMemberId)) {
       history.markCheckedByReceiver();
     }
 

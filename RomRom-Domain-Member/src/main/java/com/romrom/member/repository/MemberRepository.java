@@ -122,5 +122,6 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
       nativeQuery = true)
   List<GroupCountProjection> countGroupedBySocialPlatform();
 
-  boolean existsByProfileUrlEndingWith(String profileUrlSuffix);
+  // 파일 삭제 권한 확인: 프로필 사진으로 쓰는 회원
+  List<Member> findByProfileUrlEndingWith(String urlSuffix);
 }

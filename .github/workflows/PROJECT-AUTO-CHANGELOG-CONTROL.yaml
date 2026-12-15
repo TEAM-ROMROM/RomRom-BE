@@ -28,7 +28,9 @@
 name: AUTO UPDATE PROJECT CHANGELOG
 
 on:
-  pull_request_target:
+  # pull_request 사용: 공개 레포의 pull_request_target 은 GitHub 기본 정책이 차단 (같은 레포 기본 브랜치 PR 만 실행)
+  # 푸시는 PAT 로 해서 deploy 푸시가 배포 워크플로우를 트리거 (같은 레포 PR 은 시크릿 사용 가능)
+  pull_request:
     types: [opened]
     branches: ["deploy"]
 
@@ -40,6 +42,8 @@ jobs:
   # Job 1: CodeRabbit Summary 감지 및 파싱
   detect-and-parse:
     name: CodeRabbit Summary 감지 및 파싱
+    # 같은 레포 기본 브랜치에서 온 PR만 (거짓이면 뒤 job도 모두 건너뜀)
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     outputs:
       summary_found: ${{ steps.detect_summary.outputs.summary_found }}
@@ -300,6 +304,7 @@ jobs:
         with:
           token: ${{ secrets._GITHUB_PAT_TOKEN }}
           fetch-depth: 0
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Git 설정
         run: |

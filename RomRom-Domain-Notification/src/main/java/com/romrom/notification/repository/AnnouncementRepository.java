@@ -13,5 +13,6 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, UUID
 
   Optional<Announcement> findByAnnouncementId(UUID announcementId);
 
-  boolean existsByImageUrlEndingWith(String imageUrlSuffix);
+  // 파일 삭제 권한 확인
+  boolean existsByImageUrlEndingWith(String urlSuffix);
 }

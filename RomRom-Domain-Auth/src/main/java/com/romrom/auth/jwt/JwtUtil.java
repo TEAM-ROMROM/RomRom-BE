@@ -1,12 +1,15 @@
 package com.romrom.auth.jwt;
 
 import com.romrom.auth.service.CustomUserDetailsService;
+import com.romrom.common.constant.AccountStatus;
+import com.romrom.member.entity.Member;
 import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.common.util.LogMaskUtil;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
@@ -15,7 +18,11 @@ import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.SignatureException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import javax.crypto.SecretKey;
 import lombok.RequiredArgsConstructor;
@@ -50,17 +57,12 @@ public class JwtUtil {
   private static final String REFRESH_CATEGORY = "refresh";
   private static final String BLACKLIST_PREFIX = "BL:";
   private static final String BLACKLIST_VALUE = "blacklisted";
+  private static final String SESSION_ID_CLAIM = "sid";
+  // 폐기된 로그인 세션 (로그아웃)
+  private static final String REVOKED_SESSION_PREFIX = "JWT:REVOKED_SESSION:";
+  // 회원 전체 폐기 시각(epoch 초): 이 시각까지 발급된 토큰 거부 (정지·탈퇴)
+  private static final String MEMBER_REVOKED_AT_PREFIX = "JWT:MEMBER_REVOKED_AT:";
   public static final String REFRESH_KEY_PREFIX = "RT:";
-
-  // 토큰에서 username 파싱
-  public String getUsername(String token) {
-    return Jwts.parser()
-        .verifyWith(getSignKey())
-        .build()
-        .parseSignedClaims(token)
-        .getPayload()
-        .get("username", String.class);
-  }
 
   // 토큰에서 role 파싱
   public String getRole(String token) {
@@ -100,8 +102,12 @@ public class JwtUtil {
    * @return
    */
   public String createAccessToken(CustomUserDetails customUserDetails) {
-    log.debug("엑세스 토큰 생성 중: 회원: {}", LogMaskUtil.maskEmail(customUserDetails.getUsername()));
-    return createToken(ACCESS_CATEGORY, customUserDetails, accessTokenExpTime);
+    return createAccessToken(customUserDetails, newSessionId());
+  }
+
+  public String createAccessToken(CustomUserDetails customUserDetails, String sessionId) {
+    log.debug("엑세스 토큰 생성 중: 회원: {}", customUserDetails.getMemberId());
+    return createToken(ACCESS_CATEGORY, customUserDetails, accessTokenExpTime, sessionId);
   }
 
   /**
@@ -111,8 +117,12 @@ public class JwtUtil {
    * @return
    */
   public String createRefreshToken(CustomUserDetails customUserDetails) {
-    log.debug("리프래시 토큰 생성 중: 회원: {}", LogMaskUtil.maskEmail(customUserDetails.getUsername()));
-    return createToken(REFRESH_CATEGORY, customUserDetails, refreshTokenExpTime);
+    return createRefreshToken(customUserDetails, newSessionId());
+  }
+
+  public String createRefreshToken(CustomUserDetails customUserDetails, String sessionId) {
+    log.debug("리프래시 토큰 생성 중: 회원: {}", customUserDetails.getMemberId());
+    return createToken(REFRESH_CATEGORY, customUserDetails, refreshTokenExpTime, sessionId);
   }
 
   /**
@@ -122,12 +132,13 @@ public class JwtUtil {
    * @param expiredAt         만료 시간
    * @return 생성된 JWT 토큰
    */
-  private String createToken(String category, CustomUserDetails customUserDetails, Long expiredAt) {
+  // subject = memberId (이메일 없는 회원 포함), sid = 로그인 세션 (재발급 때 유지)
+  private String createToken(String category, CustomUserDetails customUserDetails, Long expiredAt, String sessionId) {
 
     return Jwts.builder()
-        .subject(customUserDetails.getUsername())
+        .subject(customUserDetails.getMemberId())
         .claim("category", category)
-        .claim("username", customUserDetails.getUsername())
+        .claim(SESSION_ID_CLAIM, sessionId)
         .claim("role", customUserDetails.getMember().getRole())
         .issuer(issuer)
         .issuedAt(new Date(System.currentTimeMillis()))
@@ -234,19 +245,82 @@ public class JwtUtil {
    * @param token JWT 토큰
    * @return Authentication 객체
    */
+  /**
+   * 토큰 > 회원 인증: subject 회원 조회 > 옛 email 토큰의 재사용 차단 > 폐기 확인
+   * 정지 회원은 폐기 확인 생략 (호출부가 정지 응답)
+   */
   public Authentication getAuthentication(String token) {
     Claims claims = getClaims(token);
-    String username = claims.getSubject();
-    log.debug("JWT에서 인증정보 파싱: username={}", LogMaskUtil.maskEmail(username));
-    CustomUserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
+    CustomUserDetails userDetails = customUserDetailsService.loadUserByUsername(claims.getSubject());
+    Member member = userDetails.getMember();
+    // 탈퇴 비식별된 행: Redis 폐기 표시와 무관하게 DB 상태만으로 거부
+    if (member.wasErasedAfterWithdrawal()) {
+      log.warn("[jwt] rejected : withdrawn member, memberId={}", member.getMemberId());
+      throw new CustomException(ErrorCode.TOKEN_BLACKLISTED);
+    }
+    if (isIssuedBeforeMemberCreated(claims, member)) {
+      log.warn("[jwt] rejected 404 : legacy token issued before member was created, memberId={}", member.getMemberId());
+      throw new CustomException(ErrorCode.MEMBER_NOT_FOUND);
+    }
+    if (member.getAccountStatus() != AccountStatus.SUSPENDED_ACCOUNT && isRevoked(claims, member)) {
+      throw new CustomException(ErrorCode.TOKEN_BLACKLISTED);
+    }
     return new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
   }
 
-  /**
-   * "Authorization" 헤더에서 순수한 accessToken을 파싱 후 반환합니다.
-   *
-   * @return Bearer 을 제거한 순수한 accessToken
-   */
+  // 옛 email 토큰: 탈퇴 후 같은 이메일로 새로 만든 회원에게 이어지지 않게 (issuedAt 은 초 단위)
+  private boolean isIssuedBeforeMemberCreated(Claims claims, Member member) {
+    if (claims.getSubject().equals(String.valueOf(member.getMemberId())) || member.getCreatedDate() == null) {
+      return false;
+    }
+    Instant memberCreatedAt = member.getCreatedDate().atZone(ZoneId.systemDefault()).toInstant();
+    return memberCreatedAt.truncatedTo(ChronoUnit.SECONDS).isAfter(claims.getIssuedAt().toInstant());
+  }
+
+  public String getSessionId(String token) {
+    return getClaims(token).get(SESSION_ID_CLAIM, String.class);
+  }
+
+  public String newSessionId() {
+    return UUID.randomUUID().toString();
+  }
+
+  // 로그아웃: 같은 세션의 토큰 전체 폐기 (만료·형식 오류 토큰, sid 없는 옛 토큰은 무시)
+  public void revokeSession(String token) {
+    try {
+      String sessionId = getSessionId(token);
+      if (sessionId != null) {
+        redisTemplate.opsForValue().set(
+            REVOKED_SESSION_PREFIX + sessionId, BLACKLIST_VALUE, refreshTokenExpTime, TimeUnit.MILLISECONDS);
+      }
+    } catch (JwtException | IllegalArgumentException e) {
+      log.debug("[jwt] session revoke skipped : {}", e.getClass().getSimpleName());
+    }
+  }
+
+  // 회원의 지금까지 발급분 전체 폐기 (모든 기기)
+  public void revokeAllTokensOfMember(UUID memberId) {
+    redisTemplate.opsForValue().set(
+        MEMBER_REVOKED_AT_PREFIX + memberId,
+        String.valueOf(Instant.now().getEpochSecond()),
+        refreshTokenExpTime,
+        TimeUnit.MILLISECONDS);
+  }
+
+  public boolean isRevoked(String token, Member member) {
+    return isRevoked(getClaims(token), member);
+  }
+
+  private boolean isRevoked(Claims claims, Member member) {
+    String sessionId = claims.get(SESSION_ID_CLAIM, String.class);
+    if (sessionId != null && Boolean.TRUE.equals(redisTemplate.hasKey(REVOKED_SESSION_PREFIX + sessionId))) {
+      return true;
+    }
+    Object revokedAt = redisTemplate.opsForValue().get(MEMBER_REVOKED_AT_PREFIX + member.getMemberId());
+    return revokedAt != null
+        && claims.getIssuedAt().toInstant().getEpochSecond() <= Long.parseLong(revokedAt.toString());
+  }
+
   public String extractAccessToken(HttpServletRequest request) {
     String authorizationHeader = request.getHeader("Authorization");
     if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
@@ -262,6 +336,15 @@ public class JwtUtil {
    * @param accessToken 엑세스 토큰
    * @param refreshTokenKey redis에 저장된 리프레시 토큰 key
    */
+  // 만료·형식 오류 토큰은 무시
+  public void blacklistToken(String token) {
+    try {
+      blacklistAccessToken(token);
+    } catch (JwtException | IllegalArgumentException e) {
+      log.debug("[jwt] blacklist skipped : {}", e.getClass().getSimpleName());
+    }
+  }
+
   public void deactivateToken(String accessToken, String refreshTokenKey) {
 
     // accessToken 블랙리스트 등록
@@ -292,14 +375,10 @@ public class JwtUtil {
     return redisTemplate.hasKey(key);
   }
 
-  // redis에 저장된 리프레시 토큰을 삭제
+  // redis에 저장된 리프레시 토큰을 삭제 (다른 기기 로그아웃으로 이미 없어도 진행)
   private void deleteRefreshToken(String key) {
-    Boolean isDeleted = redisTemplate.delete(key);
-    if (isDeleted) {
-      log.debug("리프레시 토큰 삭제 성공");
-    } else { // 토큰이 이미 삭제되었거나, 존재하지 않는 경우
+    if (!Boolean.TRUE.equals(redisTemplate.delete(key))) {
       log.debug("리프레시 토큰을 찾을 수 없습니다.");
-      throw new CustomException(ErrorCode.INVALID_REFRESH_TOKEN);
     }
   }
 }

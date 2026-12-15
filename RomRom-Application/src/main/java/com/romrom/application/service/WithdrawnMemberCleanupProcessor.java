@@ -172,6 +172,8 @@ public class WithdrawnMemberCleanupProcessor {
           return false;
         }
         deleteFiles(task);
+        // 업로드 기록(image:uploader)은 파일 삭제 여부와 무관하게 회원과의 연결 제거
+        withdrawnMemberFileRemover.forgetUploadRecords(task.getMemberId());
         return task.getFileUrlList().isEmpty();
       }
       case FIREBASE_ACCOUNT -> removeFirebaseAccount(task);
