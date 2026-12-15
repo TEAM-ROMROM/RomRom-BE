@@ -133,6 +133,7 @@ jobs:
     name: 명령어 확인
     if: |
       github.event_name == 'issue_comment' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
       contains(github.event.comment.body, '@suh-lab') &&
       contains(github.event.comment.body, 'server')
     runs-on: ubuntu-latest
