@@ -1,11 +1,27 @@
 {
   "metadata": {
-    "lastUpdated": "2026-11-07T05:17:59Z",
-    "currentVersion": "1.6.136",
+    "lastUpdated": "2026-12-16T12:49:16Z",
+    "currentVersion": "1.6.141",
     "projectType": "spring",
-    "totalReleases": 123
+    "totalReleases": 124
   },
   "releases": [
+    {
+      "version": "1.6.141",
+      "project_type": "spring",
+      "date": "2026-12-16",
+      "pr_number": 896,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **기타**\n  * 배포 뒤 정리 작업이 느려도 배포가 실패로 표시되지 않게 함",
+      "parsed_changes": {
+        "기타": {
+          "title": "기타",
+          "items": [
+            "배포 뒤 정리 작업이 느려도 배포가 실패로 표시되지 않게 함"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.136",
       "project_type": "spring",
