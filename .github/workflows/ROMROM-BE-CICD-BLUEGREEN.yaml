@@ -210,8 +210,21 @@ jobs:
               echo $PW | sudo -S $DOCKER rm -f "${OLD_CONTAINER}"
             fi
 
-            # dangling 이미지만 정리 (태그 잃은 직전 이미지 포함, 다른 미사용 이미지는 유지), 실패해도 배포 결과 유지
-            echo "dangling 이미지 정리"
-            echo $PW | sudo -S $DOCKER image prune -f || echo "[경고] 이미지 정리 실패 (배포는 완료)"
-
             echo "배포 완료: ${NEW_CONTAINER} 가동 중"
+
+      # 배포 성공 후 별도 접속: 정리가 느리거나 실패해도 배포 결과에 영향 없음 (#891)
+      - name: dangling 이미지 정리
+        continue-on-error: true
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: ${{ secrets.SERVER_PORT }}
+          command_timeout: 30m
+          script: |
+            DOCKER=/var/packages/ContainerManager/target/usr/bin/docker
+            PW="${{ secrets.SERVER_PASSWORD }}"
+
+            # 태그 잃은 이미지만 삭제 (다른 미사용 이미지는 유지)
+            echo $PW | sudo -S $DOCKER image prune -f
