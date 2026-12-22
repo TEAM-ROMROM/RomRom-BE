@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 import com.romrom.common.constant.ItemStatus;
 import com.romrom.common.constant.ItemTradeOption;
 import com.romrom.common.constant.TradeStatus;
+import com.romrom.common.exception.CustomException;
+import com.romrom.common.exception.ErrorCode;
 import com.romrom.common.repository.EmbeddingRepository;
 import com.romrom.item.dto.TradeRequest;
 import com.romrom.item.entity.postgres.Item;
@@ -77,6 +79,27 @@ class TradeRequestServiceRejectAndSentListTest {
     senderMember = Member.builder().memberId(UUID.randomUUID()).nickname("보낸사람").build();
     takeItem = buildAvailableItem(receiverMember);
     giveItem = buildAvailableItem(senderMember);
+  }
+
+  @Test
+  @DisplayName("요청 수정: 받은 사람은 거부 (#899)")
+  void updateTradeRequest_rejectsReceiver() {
+    TradeRequestHistory history = TradeRequestHistory.builder()
+        .tradeRequestHistoryId(UUID.randomUUID())
+        .takeItem(takeItem)
+        .giveItem(giveItem)
+        .tradeStatus(TradeStatus.PENDING)
+        .build();
+    when(tradeRequestHistoryRepository.findById(history.getTradeRequestHistoryId())).thenReturn(Optional.of(history));
+    TradeRequest request = TradeRequest.builder()
+        .member(receiverMember)
+        .tradeRequestHistoryId(history.getTradeRequestHistoryId())
+        .build();
+
+    CustomException exception = Assertions.assertThrows(CustomException.class,
+        () -> tradeRequestService.updateTradeRequest(request));
+
+    Assertions.assertEquals(ErrorCode.TRADE_ACCESS_FORBIDDEN, exception.getErrorCode());
   }
 
   @Test

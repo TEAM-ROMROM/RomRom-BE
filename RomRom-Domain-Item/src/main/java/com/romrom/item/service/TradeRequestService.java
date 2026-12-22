@@ -245,9 +245,9 @@ public class TradeRequestService {
 
     Member member = request.getMember();
 
-    if (!takeItem.getMember().getMemberId().equals(member.getMemberId())
-      && !giveItem.getMember().getMemberId().equals(member.getMemberId())) {
-      log.error("거래 당사자만 거래를 완료할 수 있습니다. memberId={}", member.getMemberId());
+    // 옵션·추가금·메시지는 보낸 사람의 제안 > 받은 사람은 수정 불가
+    if (!giveItem.getMember().getMemberId().equals(member.getMemberId())) {
+      log.warn("[trade update] rejected : not sender, memberId={}", member.getMemberId());
       throw new CustomException(ErrorCode.TRADE_ACCESS_FORBIDDEN);
     }
 
