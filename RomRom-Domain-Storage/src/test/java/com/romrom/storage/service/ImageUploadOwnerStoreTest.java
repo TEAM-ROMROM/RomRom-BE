@@ -49,11 +49,4 @@ class ImageUploadOwnerStoreTest {
     verify(redis, never()).delete("image:uploader:b.webp");
   }
 
-  @Test
-  void forgetRemovesOneFileRecord() {
-    store.forget("a.webp");
-
-    verify(redis).delete("image:uploader:a.webp");
-    assertThat(true).isTrue();
-  }
 }

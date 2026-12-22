@@ -48,6 +48,11 @@ PAT는 `~/.suh-template/config/config.json` 의 `github.global_pat` 에 저장�
   - `trimmed` → `trimmedVersion`
   - `VERSION_PATTERN` → `SEMVER_FORMAT_PATTERN`
 
+# 테스트 예산
+
+- **테스트 50개 미만, 다섯 종류만**: 돈(결제·크레딧·홍보 한도), 이용자 데이터 삭제·이전, 로그인·권한·개인정보 노출, 한 번 터진 큰 장애 재발 방지, 구조 규칙 한두 개
+- 새 기능 확인은 일회용으로 돌리고 지운다
+
 # 아키텍처 규칙 테스트
 
 - 규칙 원본: `docs/architecture/rules/<id>.rule` (금지 패턴), `<id>.allow` (기존 위반 동결 목록)

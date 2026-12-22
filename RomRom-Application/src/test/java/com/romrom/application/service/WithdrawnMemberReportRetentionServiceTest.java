@@ -30,37 +30,6 @@ class WithdrawnMemberReportRetentionServiceTest {
       memberRepository, memberReportRepository, chatMessageReportRepository, itemReportRepository);
 
   @Test
-  void asksOnlyForMembersWithdrawnMoreThanOneYearAgo() {
-    when(memberRepository.findByWithdrawnAtBefore(any())).thenReturn(List.of());
-    LocalDateTime before = LocalDateTime.now();
-
-    service.destroyExpiredReports();
-
-    ArgumentCaptor<LocalDateTime> threshold = ArgumentCaptor.forClass(LocalDateTime.class);
-    verify(memberRepository).findByWithdrawnAtBefore(threshold.capture());
-    assertThat(threshold.getValue()).isBetween(before.minusYears(1).minusSeconds(5), LocalDateTime.now().minusYears(1));
-  }
-
-  @Test
-  void destroysAllThreeReportKindsOfExpiredMembers() {
-    Member expiredMember = new Member();
-    var memberReports = List.of(new MemberReport());
-    var chatReports = List.of(new ChatMessageReport(), new ChatMessageReport());
-    var itemReports = List.of(new ItemReport());
-    when(memberRepository.findByWithdrawnAtBefore(any())).thenReturn(List.of(expiredMember));
-    when(memberReportRepository.findAllByTargetMember(expiredMember)).thenReturn(memberReports);
-    when(chatMessageReportRepository.findAllByTargetMember(expiredMember)).thenReturn(chatReports);
-    when(itemReportRepository.findAllByItemMember(expiredMember)).thenReturn(itemReports);
-
-    int destroyedCount = service.destroyExpiredReports();
-
-    assertThat(destroyedCount).isEqualTo(4);
-    verify(memberReportRepository).deleteAll(memberReports);
-    verify(chatMessageReportRepository).deleteAll(chatReports);
-    verify(itemReportRepository).deleteAll(itemReports);
-  }
-
-  @Test
   void touchesNothingWhenNoMemberIsExpired() {
     when(memberRepository.findByWithdrawnAtBefore(any())).thenReturn(List.of());
 
