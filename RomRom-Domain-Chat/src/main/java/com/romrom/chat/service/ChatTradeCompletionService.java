@@ -8,9 +8,11 @@ import com.romrom.chat.entity.postgres.ChatRoom;
 import com.romrom.chat.repository.mongo.ChatMessageRepository;
 import com.romrom.chat.repository.mongo.ChatUserStateRepository;
 import com.romrom.chat.repository.postgres.ChatRoomRepository;
+import com.romrom.common.constant.ItemStatus;
 import com.romrom.common.constant.TradeStatus;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
+import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.TradeRequestHistory;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
 import com.romrom.item.service.ItemReservationService;
@@ -54,6 +56,7 @@ public class ChatTradeCompletionService {
           tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_NOT_ALLOWED);
     }
+    verifyItemsNotExchangedElsewhere(tradeRequestHistory);
 
     tradeRequestHistory.requestTradeCompletion();
     chatMessageService.sendTradeSystemMessage(
@@ -136,6 +139,7 @@ public class ChatTradeCompletionService {
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_FORBIDDEN);
     }
 
+    verifyItemsNotExchangedElsewhere(tradeRequestHistory);
     tradeRequestHistory.completeTrade();
     chatMessageService.sendTradeSystemMessage(
         room,
@@ -224,6 +228,18 @@ public class ChatTradeCompletionService {
     }
 
     return latestTradeCompletionMessage;
+  }
+
+  // 다른 거래로 이미 넘어간 물품(교환 완료 상태 + 다른 완료 이력)이면 거부 (다시 내놓은 물품은 허용)
+  private void verifyItemsNotExchangedElsewhere(TradeRequestHistory history) {
+    for (Item item : List.of(history.getTakeItem(), history.getGiveItem())) {
+      if (item.getItemStatus() == ItemStatus.EXCHANGED
+          && tradeRequestHistoryRepository.existsOtherTradedByItemId(item.getItemId(), history.getTradeRequestHistoryId())) {
+        log.warn("[trade complete] rejected : item already exchanged, tradeRequestHistoryId={}, itemId={}",
+            history.getTradeRequestHistoryId(), item.getItemId());
+        throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_NOT_ALLOWED);
+      }
+    }
   }
 
   private TradeRequestHistory getTradeRequestHistory(ChatRoom room) {
