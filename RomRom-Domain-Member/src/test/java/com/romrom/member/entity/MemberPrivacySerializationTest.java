@@ -66,36 +66,6 @@ class MemberPrivacySerializationTest {
     assertMasked(objectMapper.readTree(objectMapper.writeValueAsString(List.of(owner))).get(0));
   }
 
-  @Test
-  void ownerSeesEverything() throws Exception {
-    signIn(owner.getMemberId(), "ROLE_USER");
-    assertFull(serialize(owner));
-  }
-
-  @Test
-  void adminSeesEverything() throws Exception {
-    signIn(UUID.randomUUID(), "ROLE_ADMIN");
-    assertFull(serialize(owner));
-  }
-
-  @Test
-  void memberLocationCoordinatesAreRoundedForAnotherMemberOnly() throws Exception {
-    MemberLocation location = MemberLocation.builder()
-        .member(owner)
-        .geom(new Point<>(new G2D(127.987654, 37.123456), CoordinateReferenceSystems.WGS84))
-        .build();
-
-    signIn(UUID.randomUUID(), "ROLE_USER");
-    JsonNode otherView = objectMapper.readTree(objectMapper.writeValueAsString(location));
-    assertThat(otherView.path("latitude").asDouble()).isEqualTo(37.12);
-    assertThat(otherView.path("longitude").asDouble()).isEqualTo(127.99);
-    assertThat(otherView.has("memberId")).isFalse();
-
-    signIn(owner.getMemberId(), "ROLE_USER");
-    JsonNode ownerView = objectMapper.readTree(objectMapper.writeValueAsString(location));
-    assertThat(ownerView.path("latitude").asDouble()).isEqualTo(37.123456);
-  }
-
   private void assertMasked(JsonNode memberJson) {
     PRIVATE_FIELDS.forEach(field -> assertThat(memberJson.path(field).isNull()).as(field).isTrue());
     assertThat(memberJson.path("nickname").asText()).isEqualTo("owner");

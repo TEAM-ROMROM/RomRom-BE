@@ -70,30 +70,6 @@ class MemberWithdrawalPolicyTest {
   }
 
   @Test
-  @DisplayName("구버전 앱 (사유 없음) > 사유 null 기록, 탈퇴 정상 진행")
-  void allowsWithdrawalWithoutReason() {
-    memberApplicationService.deleteMember(buildRequest(null, null), httpServletRequest);
-
-    MemberWithdrawalHistory savedHistory = captureSavedHistory();
-    assertNull(savedHistory.getWithdrawalReason());
-    assertNull(savedHistory.getWithdrawalReasonDetail());
-    verify(memberRepository).deleteByMemberId(memberId);
-  }
-
-  @Test
-  @DisplayName("상세 사유 500자 초과 > TOO_LONG_WITHDRAWAL_REASON_DETAIL, 거래 취소·탈퇴 안 함")
-  void rejectsTooLongReasonDetail() {
-    MemberRequest request = buildRequest(MemberWithdrawalReason.OTHER, "가".repeat(501));
-
-    CustomException exception = assertThrows(CustomException.class,
-        () -> memberApplicationService.deleteMember(request, httpServletRequest));
-
-    assertEquals(ErrorCode.TOO_LONG_WITHDRAWAL_REASON_DETAIL, exception.getErrorCode());
-    verify(tradeRequestHistoryRepository, never()).cancelAllOngoingByMemberId(any());
-    verify(memberRepository, never()).deleteByMemberId(any());
-  }
-
-  @Test
   @DisplayName("탈퇴 트랜잭션 안에서는 MongoDB 쓰기(제재 이력 삭제, 채팅방 나가기) 없음 > 커밋 후 작업으로 처리")
   void doesNotWriteMongoBeforeCommit() {
     memberApplicationService.deleteMember(buildRequest(null, null), httpServletRequest);

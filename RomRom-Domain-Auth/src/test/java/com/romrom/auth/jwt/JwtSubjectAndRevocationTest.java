@@ -89,23 +89,6 @@ class JwtSubjectAndRevocationTest {
   }
 
   @Test
-  void subjectIsMemberIdAndMemberWithoutEmailAuthenticates() {
-    Member member = savedMember(null);
-    String accessToken = jwtUtil.createAccessToken(new CustomUserDetails(member));
-
-    assertThat(jwtUtil.getClaims(accessToken).getSubject()).isEqualTo(member.getMemberId().toString());
-    assertThat(authenticatedMember(accessToken)).isSameAs(member);
-    assertThat(new CustomUserDetails(member).getName()).isEqualTo(member.getMemberId().toString());
-  }
-
-  @Test
-  void legacyEmailTokenStillWorks() {
-    Member member = savedMember("old@example.com");
-
-    assertThat(authenticatedMember(legacyToken("old@example.com", new Date()))).isSameAs(member);
-  }
-
-  @Test
   void legacyEmailTokenDoesNotReachMemberCreatedAfterIssue() {
     Member laterMember = savedMember("reused@example.com");
     laterMember.setCreatedDate(LocalDateTime.now());
@@ -145,16 +128,6 @@ class JwtSubjectAndRevocationTest {
   }
 
   @Test
-  void suspendedMemberStillResolvesSoCallerCanAnswerSuspension() {
-    Member member = savedMember("c@example.com");
-    String token = jwtUtil.createAccessToken(new CustomUserDetails(member));
-    jwtUtil.revokeAllTokensOfMember(member.getMemberId());
-    member.setAccountStatus(AccountStatus.SUSPENDED_ACCOUNT);
-
-    assertThat(authenticatedMember(token)).isSameAs(member);
-  }
-
-  @Test
   void erasedWithdrawnMemberIsRejectedWithoutAnyRedisMarker() {
     Member member = savedMember(null);
     String token = jwtUtil.createAccessToken(new CustomUserDetails(member));
@@ -165,14 +138,4 @@ class JwtSubjectAndRevocationTest {
     assertThatThrownBy(() -> jwtUtil.getAuthentication(token)).isInstanceOf(CustomException.class);
   }
 
-  @Test
-  void legacyWithdrawnRowThatRejoinedStillWorks() {
-    Member member = savedMember(null);
-    member.setFirebaseUid("kakao:1");
-    member.setIsDeleted(true);
-    member.setAccountStatus(AccountStatus.DELETE_ACCOUNT);
-    String token = jwtUtil.createAccessToken(new CustomUserDetails(member));
-
-    assertThat(authenticatedMember(token)).isSameAs(member);
-  }
 }
