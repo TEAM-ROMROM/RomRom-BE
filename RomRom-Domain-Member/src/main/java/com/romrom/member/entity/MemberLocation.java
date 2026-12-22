@@ -3,6 +3,9 @@ package com.romrom.member.entity;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.romrom.common.privacy.CoarseCoordinateSerializer;
+import com.romrom.common.privacy.ProfileOwned;
 import com.romrom.common.constant.LocationVerificationMethod;
 import com.romrom.common.entity.postgres.BasePostgresEntity;
 import jakarta.persistence.*;
@@ -26,7 +29,7 @@ import org.geolatte.geom.Point;
 @NoArgsConstructor
 @ToString(callSuper = true)
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
-public class MemberLocation extends BasePostgresEntity {
+public class MemberLocation extends BasePostgresEntity implements ProfileOwned {
 
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
@@ -69,10 +72,19 @@ public class MemberLocation extends BasePostgresEntity {
     return locationVerifiedAt != null;
   }
 
+  // 좌표 반올림 예외 판정(본인·관리자)용, 응답 필드 아님
+  @JsonIgnore
+  @Override
+  public UUID getMemberId() {
+    return member != null ? member.getMemberId() : null;
+  }
+
+  @JsonSerialize(using = CoarseCoordinateSerializer.class)
   public Double getLongitude() {               // 경도 (X)
     return (geom != null) ? geom.getPosition().getLon() : null;
   }
 
+  @JsonSerialize(using = CoarseCoordinateSerializer.class)
   public Double getLatitude() {                // 위도 (Y)
     return (geom != null) ? geom.getPosition().getLat() : null;
   }
