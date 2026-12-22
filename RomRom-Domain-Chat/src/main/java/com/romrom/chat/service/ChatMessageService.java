@@ -17,6 +17,8 @@ import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.common.service.UgcFilterService;
 import com.romrom.member.entity.Member;
+import com.romrom.member.entity.mongo.LocationUsageSource;
+import com.romrom.member.service.LocationUsageRecordService;
 import com.romrom.member.service.MemberBlockService;
 import com.romrom.notification.event.ChatMessageReceivedEvent;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +47,7 @@ public class ChatMessageService {
   private final ApplicationEventPublisher eventPublisher;
   private final UgcFilterService ugcFilterService;
   private final ChatActionRecommendationService chatActionRecommendationService;
+  private final LocationUsageRecordService locationUsageRecordService;
 
   // 메시지 조회
   @Transactional(readOnly = true)
@@ -137,6 +140,9 @@ public class ChatMessageService {
     // 메시지 저장
     ChatMessage message = chatMessageRepository.save(ChatMessage.fromChatMessageRequest(request, senderId, recipientId));
     log.debug("채팅 메시지 저장 완료. messageId: {}", message.getChatMessageId());
+    if (message.getType() == MessageType.LOCATION) {
+      locationUsageRecordService.recordProvision(senderId, recipientId, LocationUsageSource.CHAT_LOCATION_MESSAGE);
+    }
 
     registerMessageDispatch(
         message,

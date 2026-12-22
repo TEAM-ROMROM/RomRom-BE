@@ -23,7 +23,9 @@ import com.romrom.item.repository.mongo.LikeHistoryRepository;
 import com.romrom.item.repository.postgres.HiddenItemRepository;
 import com.romrom.item.repository.postgres.ItemRepository;
 import com.romrom.member.entity.Member;
+import com.romrom.member.entity.mongo.LocationUsageSource;
 import com.romrom.member.repository.MemberRepository;
+import com.romrom.member.service.LocationUsageRecordService;
 import com.romrom.member.service.MemberBlockService;
 import com.romrom.member.service.MemberLocationVerificationService;
 import com.romrom.notification.event.ItemLikedEvent;
@@ -66,6 +68,7 @@ public class ItemService {
   private final StorageService storageService;
   private final HiddenItemRepository hiddenItemRepository;
   private final MemberLocationVerificationService memberLocationVerificationService;
+  private final LocationUsageRecordService locationUsageRecordService;
 
   // 물품 등록
   @Transactional
@@ -95,6 +98,7 @@ public class ItemService {
         .build();
     item.replaceTradeLocationArea(request.getSiDo(), request.getSiGunGu(), request.getEupMyoenDong(), request.getRi());
     Item savedItem = itemRepository.save(item);
+    recordTradeLocationCollection(request, member.getMemberId());
 
     // ItemImage 저장
     request.getItemImageUrls().forEach(url -> {
@@ -141,6 +145,7 @@ public class ItemService {
 
     // 2) 필드 업데이트
     applyRequestToItem(request, item);
+    recordTradeLocationCollection(request, item.getMember().getMemberId());
 
     // 3) 임베딩 갱신 (커밋 후 비동기)
     eventPublisher.publishEvent(new EmbeddingRefreshRequestedEvent(
@@ -177,6 +182,13 @@ public class ItemService {
         .filter(url -> !newImageUrls.contains(url))
         .toList();
     deleteStorageImagesAfterCommit(removedImageUrls, item.getItemId(), item.getMember().getMemberId());
+  }
+
+  // 거래 희망 위치가 온 경우만 확인자료 기록
+  private void recordTradeLocationCollection(ItemRequest request, UUID ownerMemberId) {
+    if (request.getLongitude() != null && request.getLatitude() != null) {
+      locationUsageRecordService.recordCollection(ownerMemberId, LocationUsageSource.ITEM_TRADE_LOCATION);
+    }
   }
 
   // 물품 삭제

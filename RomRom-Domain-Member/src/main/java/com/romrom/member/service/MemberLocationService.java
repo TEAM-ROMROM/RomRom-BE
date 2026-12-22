@@ -5,6 +5,7 @@ import com.romrom.common.exception.ErrorCode;
 import com.romrom.member.dto.MemberRequest;
 import com.romrom.member.entity.Member;
 import com.romrom.member.entity.MemberLocation;
+import com.romrom.member.entity.mongo.LocationUsageSource;
 import com.romrom.member.repository.MemberLocationRepository;
 import com.romrom.member.repository.MemberRepository;
 import java.util.Optional;
@@ -25,6 +26,7 @@ public class MemberLocationService {
   private final MemberRepository memberRepository;
   private final MemberLocationRepository memberLocationRepository;
   private final MemberLocationVerificationService memberLocationVerificationService;
+  private final LocationUsageRecordService locationUsageRecordService;
 
   public MemberLocation getMemberLocationByMemberId(UUID memberId) {
     return memberLocationRepository.findByMemberMemberId(memberId)
@@ -53,6 +55,7 @@ public class MemberLocationService {
       memberRepository.save(member);
       memberLocationRepository.save(memberLocation);
     }
+    locationUsageRecordService.recordCollection(member.getMemberId(), LocationUsageSource.MEMBER_LOCATION);
   }
 
   /**
