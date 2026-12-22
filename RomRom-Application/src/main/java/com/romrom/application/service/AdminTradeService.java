@@ -191,26 +191,26 @@ public class AdminTradeService {
 
   private void validateForceCancelable(UUID tradeId, TradeStatus currentStatus) {
     if (currentStatus == TradeStatus.TRADED) {
-      log.error("이미 완료된 거래는 강제 취소할 수 없습니다. tradeRequestHistoryId={}", tradeId);
+      log.warn("이미 완료된 거래는 강제 취소할 수 없습니다. tradeRequestHistoryId={}", tradeId);
       throw new CustomException(ErrorCode.TRADE_ALREADY_COMPLETED);
     }
     if (currentStatus == TradeStatus.CANCELED || currentStatus == TradeStatus.REJECTED) {
-      log.error("이미 취소·거절된 거래입니다. tradeRequestHistoryId={}, tradeStatus={}", tradeId, currentStatus);
+      log.warn("이미 취소·거절된 거래입니다. tradeRequestHistoryId={}, tradeStatus={}", tradeId, currentStatus);
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
   }
 
   private void validateForceCompletable(UUID tradeId, TradeStatus currentStatus) {
     if (currentStatus == TradeStatus.TRADED) {
-      log.error("이미 완료된 거래입니다. tradeRequestHistoryId={}", tradeId);
+      log.warn("이미 완료된 거래입니다. tradeRequestHistoryId={}", tradeId);
       throw new CustomException(ErrorCode.TRADE_ALREADY_COMPLETED);
     }
     if (currentStatus == TradeStatus.CANCELED || currentStatus == TradeStatus.REJECTED) {
-      log.error("취소·거절된 거래는 강제 완료할 수 없습니다. tradeRequestHistoryId={}, tradeStatus={}", tradeId, currentStatus);
+      log.warn("취소·거절된 거래는 강제 완료할 수 없습니다. tradeRequestHistoryId={}, tradeStatus={}", tradeId, currentStatus);
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
     if (currentStatus == TradeStatus.PENDING) {
-      log.error("PENDING 상태 거래는 채팅방이 없어 강제 완료할 수 없습니다. tradeRequestHistoryId={}", tradeId);
+      log.warn("PENDING 상태 거래는 채팅방이 없어 강제 완료할 수 없습니다. tradeRequestHistoryId={}", tradeId);
       throw new CustomException(ErrorCode.INVALID_REQUEST);
     }
   }

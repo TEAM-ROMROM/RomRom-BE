@@ -79,12 +79,12 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
   private Message<?> handleConnect(Message<?> message, StompHeaderAccessor accessor) {
     String bearerToken = accessor.getFirstNativeHeader("Authorization");
     if (bearerToken == null || !bearerToken.startsWith("Bearer ")) {
-      log.error("CONNECT 요청: Authorization 헤더가 없거나 형식이 잘못됨");
+      log.warn("CONNECT 요청: Authorization 헤더가 없거나 형식이 잘못됨");
       throw new CustomException(ErrorCode.UNAUTHORIZED);
     }
     String token = bearerToken.substring(7);
     if (!jwtUtil.validateAccessToken(token)) {
-      log.error("토큰이 유효하지 않습니다.");
+      log.warn("토큰이 유효하지 않습니다.");
       throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
     }
     CustomUserDetails customUserDetails = (CustomUserDetails) jwtUtil.getAuthentication(token).getPrincipal();

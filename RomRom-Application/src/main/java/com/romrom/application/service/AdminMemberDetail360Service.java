@@ -77,7 +77,7 @@ public class AdminMemberDetail360Service {
   @Transactional(readOnly = true)
   public AdminMemberDetail360Dto getMemberDetail360(UUID memberId) {
     if (!memberRepository.existsById(memberId)) {
-      log.error("회원 360 조회 실패 - 회원 없음: memberId={}", memberId);
+      log.warn("회원 360 조회 실패 - 회원 없음: memberId={}", memberId);
       throw new CustomException(ErrorCode.MEMBER_NOT_FOUND);
     }
 

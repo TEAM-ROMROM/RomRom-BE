@@ -192,7 +192,7 @@ public class ItemQueryService {
   @Transactional(readOnly = true)
   public ItemResponse getMemberItemsByMemberId(ItemRequest request) {
     if (request.getMemberId() == null) {
-      log.error("물품 조회 대상 memberId가 누락되었습니다.");
+      log.warn("물품 조회 대상 memberId가 누락되었습니다.");
       throw new CustomException(ErrorCode.INVALID_REQUEST);
     }
 

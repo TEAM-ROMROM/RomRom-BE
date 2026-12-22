@@ -136,7 +136,7 @@ public class NotificationHistoryService {
   private NotificationHistory findNotificationHistoryById(UUID notificationHistoryId) {
     return notificationHistoryRepository.findById(notificationHistoryId)
       .orElseThrow(() -> {
-        log.error("UUID: {}에 해당하는 알림을 찾을 수 없습니다", notificationHistoryId);
+        log.warn("UUID: {}에 해당하는 알림을 찾을 수 없습니다", notificationHistoryId);
         return new CustomException(ErrorCode.NOTIFICATION_HISTORY_NOT_FOUND);
       });
   }
@@ -144,7 +144,7 @@ public class NotificationHistoryService {
   // 알림 수신자 (소유자) 검증
   private void validateReceiver(NotificationHistory notificationHistory, Member member) {
     if (!notificationHistory.getMember().getMemberId().equals(member.getMemberId())) {
-      log.error("알림의 수신자(소유자)만 접근 가능합니다");
+      log.warn("알림의 수신자(소유자)만 접근 가능합니다");
       throw new CustomException(ErrorCode.INVALID_NOTIFICATION_HISTORY_OWNER);
     }
   }

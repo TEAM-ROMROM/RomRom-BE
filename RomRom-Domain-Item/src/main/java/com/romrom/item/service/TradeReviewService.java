@@ -52,13 +52,13 @@ public class TradeReviewService {
 
     // 종합 평가 필수 검증
     if (request.getTradeReviewRating() == null) {
-      log.error("종합 평가가 누락되었습니다. memberId={}", reviewerMember.getMemberId());
+      log.warn("종합 평가가 누락되었습니다. memberId={}", reviewerMember.getMemberId());
       throw new CustomException(ErrorCode.INVALID_REQUEST);
     }
 
     // 거래 완료 상태 검증
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.TRADED) {
-      log.error("거래 완료 상태가 아닙니다. tradeRequestHistoryId={}, status={}",
+      log.warn("거래 완료 상태가 아닙니다. tradeRequestHistoryId={}, status={}",
           tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_NOT_COMPLETED);
     }
@@ -69,14 +69,14 @@ public class TradeReviewService {
     boolean isTradeParticipant = reviewerMember.getMemberId().equals(takeItemOwner.getMemberId())
         || reviewerMember.getMemberId().equals(giveItemOwner.getMemberId());
     if (!isTradeParticipant) {
-      log.error("거래 당사자가 아닙니다. memberId={}, tradeRequestHistoryId={}",
+      log.warn("거래 당사자가 아닙니다. memberId={}, tradeRequestHistoryId={}",
           reviewerMember.getMemberId(), tradeRequestHistory.getTradeRequestHistoryId());
       throw new CustomException(ErrorCode.TRADE_REVIEW_ACCESS_FORBIDDEN);
     }
 
     // 중복 후기 검증
     if (tradeReviewRepository.existsByTradeRequestHistoryAndReviewerMember(tradeRequestHistory, reviewerMember)) {
-      log.error("이미 후기를 작성했습니다. memberId={}, tradeRequestHistoryId={}",
+      log.warn("이미 후기를 작성했습니다. memberId={}, tradeRequestHistoryId={}",
           reviewerMember.getMemberId(), tradeRequestHistory.getTradeRequestHistoryId());
       throw new CustomException(ErrorCode.TRADE_REVIEW_ALREADY_EXISTS);
     }
@@ -115,7 +115,7 @@ public class TradeReviewService {
   @Transactional(readOnly = true)
   public TradeResponse getReceivedTradeReviews(TradeRequest request) {
     if (request.getMemberId() == null) {
-      log.error("후기 조회 대상 memberId가 누락되었습니다.");
+      log.warn("후기 조회 대상 memberId가 누락되었습니다.");
       throw new CustomException(ErrorCode.INVALID_REQUEST);
     }
 
@@ -166,7 +166,7 @@ public class TradeReviewService {
   @Transactional(readOnly = true)
   public TradeResponse getReceivedTradeReviewStats(TradeRequest request) {
     if (request.getMemberId() == null) {
-      log.error("후기 통계 대상 memberId가 누락되었습니다.");
+      log.warn("후기 통계 대상 memberId가 누락되었습니다.");
       throw new CustomException(ErrorCode.INVALID_REQUEST);
     }
 
