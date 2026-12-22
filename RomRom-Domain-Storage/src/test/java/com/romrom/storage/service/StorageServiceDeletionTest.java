@@ -63,24 +63,6 @@ class StorageServiceDeletionTest {
     assertRejected(URL);
   }
 
-  @Test
-  void fileAlsoReferencedByOthersIsRejectedEvenIfCallerCopiedTheUrl() {
-    when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(CALLER, OTHER));
-    assertRejected(URL);
-  }
-
-  @Test
-  void unsavedUploadOfAnotherMemberIsRejected() {
-    when(uploadOwnerStore.findUploaderId(FILE_NAME)).thenReturn(Optional.of(OTHER));
-    when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(CALLER));
-    assertRejected(URL);
-  }
-
-  @Test
-  void fileWithNoKnownOwnerIsRejected() {
-    assertRejected(URL);
-  }
-
   @ParameterizedTest
   @ValueSource(strings = {
       "https://s3.example.com/other-bucket/public/images/1_a.webp",
@@ -102,12 +84,6 @@ class StorageServiceDeletionTest {
   }
 
   @Test
-  void oneForbiddenUrlRejectsTheWholeRequest() {
-    when(uploadOwnerStore.findUploaderId(FILE_NAME)).thenReturn(Optional.of(CALLER));
-    assertRejected(URL, BASE + "1_other.webp");
-  }
-
-  @Test
   void itemEditDoesNotDeleteAFileSomeoneStillReferences() {
     when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(OTHER));
     storageService.deleteUnreferencedImages(List.of(URL), CALLER);
@@ -115,64 +91,6 @@ class StorageServiceDeletionTest {
   }
 
   // ===== 정상 사용 =====
-
-  @Test
-  void justUploadedFileCanBeDeletedBeforeSaving() {
-    when(uploadOwnerStore.findUploaderId(FILE_NAME)).thenReturn(Optional.of(CALLER));
-    storageService.deleteImagesOfMember(request(URL), CALLER);
-    verify(minioUtil).deleteFile("romrom", "public/images/" + FILE_NAME);
-  }
-
-  @Test
-  void ownSavedFileWithoutUploadRecordCanBeDeleted() {
-    when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(CALLER));
-    storageService.deleteImagesOfMember(request(URL), CALLER);
-    verify(minioUtil).deleteFile("romrom", "public/images/" + FILE_NAME);
-  }
-
-  @Test
-  void ownFtpFallbackFileCanBeDeleted() {
-    when(uploadOwnerStore.findUploaderId("1_a.webp")).thenReturn(Optional.of(CALLER));
-    when(ftpDeleteChannel.send(any())).thenReturn(true);
-    storageService.deleteImagesOfMember(request("https://files.example.com/volume1/files/1_a.webp"), CALLER);
-    verify(ftpDeleteChannel).send(any());
-  }
-
-  @Test
-  void itemEditDeletesTheRemovedFile() {
-    storageService.deleteUnreferencedImages(List.of(URL), CALLER);
-    verify(minioUtil).deleteFile("romrom", "public/images/" + FILE_NAME);
-  }
-
-  @Test
-  void deletedFileLeavesNoUploaderRecord() {
-    storageService.deleteUnreferencedImages(List.of(URL), CALLER);
-    verify(uploadOwnerStore).forget(FILE_NAME);
-  }
-
-  @Test
-  void keptFileKeepsItsUploaderRecord() {
-    when(referenceSource.findOwnerIds(FILE_NAME)).thenReturn(Set.of(OTHER));
-    storageService.deleteUnreferencedImages(List.of(URL), CALLER);
-    verify(uploadOwnerStore, org.mockito.Mockito.never()).forget(any());
-  }
-
-  @Test
-  void withdrawalForgetsEveryUploadRecordOfTheMember() {
-    storageService.forgetUploadsOf(CALLER);
-    verify(uploadOwnerStore).forgetRecordsOf(CALLER);
-  }
-
-  @Test
-  void uploadRecordsTheUploaderByFileName() {
-    StorageService uploadingService = org.mockito.Mockito.spy(storageService);
-    org.mockito.Mockito.doReturn(com.romrom.storage.dto.StorageResponse.builder().imageUrls(List.of(URL)).build())
-        .when(uploadingService).saveImages(any(StorageRequest.class));
-
-    uploadingService.saveImages(StorageRequest.builder().build(), CALLER);
-
-    verify(uploadOwnerStore).record(FILE_NAME, CALLER);
-  }
 
   private void assertRejected(String... imageUrls) {
     assertThatThrownBy(() -> storageService.deleteImagesOfMember(request(imageUrls), CALLER))

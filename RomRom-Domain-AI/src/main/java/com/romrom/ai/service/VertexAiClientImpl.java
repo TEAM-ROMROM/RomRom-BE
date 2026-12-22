@@ -9,6 +9,7 @@ import com.google.genai.types.EmbedContentResponse;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.Schema;
+import com.romrom.ai.aspect.AiTokenUsage;
 import com.romrom.ai.annotation.AiTracked;
 import com.romrom.ai.properties.AiPromptProperties;
 import com.romrom.ai.properties.AiPromptProperties.GenerationConfig;
@@ -55,7 +56,10 @@ public class VertexAiClientImpl implements VertexAiClient {
   @AiTracked(aiUsageType = AiUsageType.EMBEDDING, modelName = "vertex-ai")
   public EmbedContentResponse generateEmbedding(String text) {
     try {
-      return embeddingClient.models.embedContent(vertexAiProperties.getEmbeddingModel(), text, EmbedContentConfig.builder().build());
+      EmbedContentResponse response = embeddingClient.models.embedContent(vertexAiProperties.getEmbeddingModel(), text,
+          EmbedContentConfig.builder().build());
+      AiTokenUsage.rememberEmbedding(text, response);
+      return response;
     } catch (ClientException e) {
       log.error("임베딩 AI 모델로 임베딩 생성 메서드 실행 중 오류 발생 : {}", e.getMessage(), e);
       throw new CustomException(ErrorCode.VERTEX_API_CALL_FAILED);
@@ -66,7 +70,10 @@ public class VertexAiClientImpl implements VertexAiClient {
   @Override
   public GenerateContentResponse generateContent(String text) {
     try {
-      return generationClient.models.generateContent(vertexAiProperties.getGenerationModel(), text, GenerateContentConfig.builder().build());
+      GenerateContentResponse response = generationClient.models.generateContent(
+          vertexAiProperties.getGenerationModel(), text, GenerateContentConfig.builder().build());
+      AiTokenUsage.rememberGeneration(response);
+      return response;
     } catch (ClientException e) {
       log.error("생성형 AI 모델로 답변 생성 메서드 실행 중 오류 발생 : {}", e.getMessage(), e);
       throw new CustomException(ErrorCode.VERTEX_API_CALL_FAILED);
@@ -77,7 +84,10 @@ public class VertexAiClientImpl implements VertexAiClient {
   @Override
   public GenerateContentResponse generateContent(String text, GenerateContentConfig config) {
     try {
-      return generationClient.models.generateContent(vertexAiProperties.getGenerationModel(), text, config);
+      GenerateContentResponse response =
+          generationClient.models.generateContent(vertexAiProperties.getGenerationModel(), text, config);
+      AiTokenUsage.rememberGeneration(response);
+      return response;
     } catch (ClientException e) {
       log.error("생성형 AI 모델로 답변 생성 메서드 실행 중 오류 발생 : {}", e.getMessage(), e);
       throw new CustomException(ErrorCode.VERTEX_API_CALL_FAILED);

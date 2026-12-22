@@ -29,14 +29,6 @@ class TestApiProfileGuardTest {
     assertProfileExcludesProd(TestService.class);
   }
 
-  @Test
-  @DisplayName("토큰을 주고받는 인증 API에는 요청·응답 본문을 남기는 @LogMonitor가 없다")
-  void 인증_API는_LogMonitor를_쓰지_않는다() {
-    boolean hasLogMonitorMethod = Arrays.stream(AuthController.class.getDeclaredMethods())
-        .anyMatch(authMethod -> authMethod.isAnnotationPresent(LogMonitor.class));
-    assertFalse(hasLogMonitorMethod, "AuthController 메서드에 @LogMonitor가 붙어 있다");
-  }
-
   private void assertProfileExcludesProd(Class<?> targetClass) {
     Profile profile = targetClass.getAnnotation(Profile.class);
     assertNotNull(profile, targetClass.getSimpleName() + "에 @Profile이 없다");

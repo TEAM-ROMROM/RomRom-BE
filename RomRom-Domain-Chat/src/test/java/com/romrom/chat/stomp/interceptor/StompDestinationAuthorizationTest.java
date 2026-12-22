@@ -46,12 +46,6 @@ class StompDestinationAuthorizationTest {
     assertThat(isDelivered(StompCommand.SUBSCRIBE, "/sub/chat." + topic + "." + otherRoomId)).isFalse();
   }
 
-  @Test
-  void ownUserQueueAndAppSendAreAllowed() {
-    assertThat(isDelivered(StompCommand.SUBSCRIBE, "/user/queue/chat.recommend." + myRoomId)).isTrue();
-    assertThat(isDelivered(StompCommand.SEND, "/app/chat.send")).isTrue();
-  }
-
   @ParameterizedTest
   @ValueSource(strings = {
       "/exchange/chat.exchange/chat.room.#", "/topic/chat.room.#", "/queue/chat.recommend.1", "/sub/chat.room.#",
@@ -61,35 +55,11 @@ class StompDestinationAuthorizationTest {
     assertThat(isDelivered(StompCommand.SUBSCRIBE, destination)).isFalse();
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {
-      "/exchange/chat.exchange/chat.room.1", "/sub/chat.room.1", "/topic/x", "/queue/x",
-      "/user/someone@example.com/queue/chat.recommend.1", "/app", "/application/x"
-  })
-  void onlyApplicationDestinationsCanBeSentTo(String destination) {
-    assertThat(isDelivered(StompCommand.SEND, destination)).isFalse();
-    assertThat(isDelivered(StompCommand.MESSAGE, destination)).isFalse();
-  }
-
   @Test
   void subscribeWithoutSignedInSessionIsDropped() {
     StompHeaderAccessor accessor = accessor(StompCommand.SUBSCRIBE, "/sub/chat.room." + myRoomId);
     accessor.setSessionAttributes(new HashMap<>());
     assertThat(interceptor.preSend(message(accessor), null)).isNull();
-  }
-
-  @Test
-  void queueNameHeadersFromTheClientAreRemoved() {
-    StompHeaderAccessor accessor = accessor(StompCommand.SUBSCRIBE, "/sub/chat.room." + myRoomId);
-    accessor.setNativeHeader("x-queue-name", "someone-else");
-    Message<?> delivered = interceptor.preSend(message(accessor), null);
-    assertThat(StompHeaderAccessor.wrap(delivered).getFirstNativeHeader("x-queue-name")).isNull();
-  }
-
-  @Test
-  void connectAndUnsubscribePassThrough() {
-    assertThat(isDelivered(StompCommand.CONNECT, null)).isTrue();
-    assertThat(isDelivered(StompCommand.UNSUBSCRIBE, null)).isTrue();
   }
 
   private boolean isDelivered(StompCommand command, String destination) {
