@@ -53,4 +53,13 @@ public class AiUsageHistory extends BaseMongoEntity {
   private Long durationMs;
 
   private String modelName;
+
+  // 사용량·추정 비용 (#906): 생성은 토큰, 임베딩은 글자 수. 이전 기록은 null
+  private Integer inputTokens;
+
+  private Integer outputTokens;
+
+  private Integer inputCharacters;
+
+  private Double estimatedCostUsd;
 }
