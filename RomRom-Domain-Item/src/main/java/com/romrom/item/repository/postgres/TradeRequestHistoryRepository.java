@@ -134,6 +134,15 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       "WHERE t.tradeRequestHistoryId = :tradeRequestHistoryId")
   Optional<TradeRequestHistory> findByTradeRequestHistoryIdWithItems(UUID tradeRequestHistoryId);
 
+  /**
+   * 해당 물품이 다른 거래에서 교환 완료됐는지 (#898)
+   */
+  @Query("SELECT COUNT(t) > 0 FROM TradeRequestHistory t " +
+      "WHERE (t.giveItem.itemId = :itemId OR t.takeItem.itemId = :itemId) " +
+      "AND t.tradeStatus = com.romrom.common.constant.TradeStatus.TRADED " +
+      "AND t.tradeRequestHistoryId <> :excludedHistoryId")
+  boolean existsOtherTradedByItemId(@Param("itemId") UUID itemId, @Param("excludedHistoryId") UUID excludedHistoryId);
+
   long countByTradeStatusIn(Collection<TradeStatus> statuses);
 
   /**
