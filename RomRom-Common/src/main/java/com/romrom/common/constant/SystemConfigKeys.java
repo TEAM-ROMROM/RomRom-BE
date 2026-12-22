@@ -87,4 +87,17 @@ public final class SystemConfigKeys {
 
   private SystemConfigKeys() {
   }
+
+  // 보관 기간 정리 배치 (#884, #885): "true" 일 때만 삭제, 꺼짐이면 대상 건수만 로그
+  public static final String RETENTION_CHAT_ROOM_ENABLED = "retention.chat-room.enabled";
+  // 양쪽이 나간 채팅방 보존 일수
+  public static final String RETENTION_CHAT_ROOM_DAYS = "retention.chat-room.days";
+  // 채팅방 아카이브(.json.gz) 보존 일수
+  public static final String RETENTION_CHAT_ARCHIVE_DAYS = "retention.chat-archive.days";
+  public static final String RETENTION_LOGIN_HISTORY_ENABLED = "retention.login-history.enabled";
+  public static final String RETENTION_LOGIN_HISTORY_DAYS = "retention.login-history.days";
+  public static final String RETENTION_AI_USAGE_ENABLED = "retention.ai-usage.enabled";
+  public static final String RETENTION_AI_USAGE_DAYS = "retention.ai-usage.days";
+  public static final String RETENTION_ADMIN_AUDIT_ENABLED = "retention.admin-audit.enabled";
+  public static final String RETENTION_ADMIN_AUDIT_DAYS = "retention.admin-audit.days";
 }

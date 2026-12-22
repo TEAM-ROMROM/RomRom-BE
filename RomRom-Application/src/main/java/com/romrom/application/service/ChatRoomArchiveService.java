@@ -8,10 +8,13 @@ import com.romrom.chat.repository.mongo.ChatMessageRepository;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.attribute.FileTime;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +43,8 @@ public class ChatRoomArchiveService {
   @Value("${chat.archive.backup-dir:./backup/chat-rooms}")
   private String backupDir;
 
+  private static final String ARCHIVE_SUFFIX = ".json.gz";
+
   // 백업 파일명 타임스탬프 포맷
   private static final DateTimeFormatter FILE_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
@@ -57,7 +62,7 @@ public class ChatRoomArchiveService {
 
     // 파일명 타임스탬프는 삭제 시각 우선, 없으면 현재 시각
     LocalDateTime fileTimestampSource = room.getDeletedAt() != null ? room.getDeletedAt() : LocalDateTime.now();
-    String archiveFileName = room.getChatRoomId() + "_" + fileTimestampSource.format(FILE_TIMESTAMP) + ".json.gz";
+    String archiveFileName = room.getChatRoomId() + "_" + fileTimestampSource.format(FILE_TIMESTAMP) + ARCHIVE_SUFFIX;
     Path archiveFilePath = backupDirPath.resolve(archiveFileName);
 
     try (OutputStream fileOutputStream = Files.newOutputStream(archiveFilePath);
@@ -67,6 +72,31 @@ public class ChatRoomArchiveService {
 
     log.info("채팅방 아카이브 저장 완료: chatRoomId={}, path={}", room.getChatRoomId(), archiveFilePath);
     return archiveFilePath;
+  }
+
+  /**
+   * 오래된 아카이브 파일 확인·삭제 (수정 시각 기준)
+   *
+   * @return 기준 시각보다 오래된 파일 수
+   */
+  public int deleteArchivesOlderThan(LocalDateTime threshold, boolean isDeletionEnabled) throws IOException {
+    Path backupDirPath = Paths.get(backupDir);
+    if (!Files.isDirectory(backupDirPath)) {
+      return 0;
+    }
+    FileTime thresholdTime = FileTime.from(threshold.atZone(ZoneId.systemDefault()).toInstant());
+    int expiredCount = 0;
+    try (DirectoryStream<Path> archiveFiles = Files.newDirectoryStream(backupDirPath, "*" + ARCHIVE_SUFFIX)) {
+      for (Path archiveFile : archiveFiles) {
+        if (Files.getLastModifiedTime(archiveFile).compareTo(thresholdTime) < 0) {
+          expiredCount++;
+          if (isDeletionEnabled) {
+            Files.delete(archiveFile);
+          }
+        }
+      }
+    }
+    return expiredCount;
   }
 
   /**
