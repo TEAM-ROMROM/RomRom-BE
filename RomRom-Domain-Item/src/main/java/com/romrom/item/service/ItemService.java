@@ -198,7 +198,9 @@ public class ItemService {
   @Transactional
   public ItemResponse likeOrUnlikeItem(ItemRequest request) {
     Member member = request.getMember();
-    Item item = findItemById(request.getItemId());
+    // 행 잠금 조회: 같은 물품의 동시 좋아요로 수가 유실되지 않게 직렬화
+    Item item = itemRepository.findNotDeletedItemByItemIdForUpdate(request.getItemId())
+        .orElseThrow(() -> new CustomException(ErrorCode.ITEM_NOT_FOUND));
 
     // 본인 게시물에는 좋아요 달 수 없으므로 예외 처리
     if (member.getMemberId().equals(item.getMember().getMemberId())) {
@@ -206,6 +208,8 @@ public class ItemService {
       throw new CustomException(ErrorCode.SELF_LIKE_NOT_ALLOWED);
     }
     memberBlockService.verifyNotBlocked(member.getMemberId(), item.getMember().getMemberId());
+    // 받은 좋아요 합계: 물품 > 회원 순서로 잠금
+    memberRepository.findForCounterUpdate(item.getMember().getMemberId());
 
     // 좋아요 존재시 취소 로직
     if (likeHistoryRepository.existsByMemberIdAndItemId(member.getMemberId(), item.getItemId())) {

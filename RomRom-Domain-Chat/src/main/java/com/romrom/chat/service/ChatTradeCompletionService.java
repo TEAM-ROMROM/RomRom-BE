@@ -243,7 +243,10 @@ public class ChatTradeCompletionService {
   }
 
   private TradeRequestHistory getTradeRequestHistory(ChatRoom room) {
-    return tradeRequestHistoryRepository.findByTradeRequestHistoryIdWithItems(room.getTradeRequestHistory().getTradeRequestHistoryId())
+    UUID tradeRequestHistoryId = room.getTradeRequestHistory().getTradeRequestHistoryId();
+    // 호출부가 모두 상태 변경 > 행 잠금 먼저
+    tradeRequestHistoryRepository.findForStatusChange(tradeRequestHistoryId);
+    return tradeRequestHistoryRepository.findByTradeRequestHistoryIdWithItems(tradeRequestHistoryId)
         .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
   }
 

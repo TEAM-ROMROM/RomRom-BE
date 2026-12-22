@@ -134,6 +134,11 @@ public class StorageService {
     log.debug("파일 삭제 요청 완료: fileCount={}", imageUrls.size());
   }
 
+  // 우리 저장소(MinIO·FTP)에 올라간 이미지 주소인지 확인
+  public boolean isStoredImageUrl(String imageUrl) {
+    return findStoredImage(imageUrl).isPresent();
+  }
+
   private Optional<StoredImage> findStoredImage(String imageUrl) {
     if (imageUrl == null) {
       return Optional.empty();
@@ -205,7 +210,7 @@ public class StorageService {
   private String uploadOriginal(FileService service, MultipartFile file) {
     String fileName = FileUtil.generateFilename(file);
     try (InputStream inputStream = file.getInputStream()) {
-      return service.uploadFile(fileName, inputStream, file.getSize(), file.getContentType());
+      return service.uploadFile(fileName, inputStream, file.getSize(), FileUtil.detectImageMimeType(file));
     } catch (Exception e) {
       throw new RuntimeException("원본 파일 업로드 실패: " + file.getOriginalFilename(), e);
     }

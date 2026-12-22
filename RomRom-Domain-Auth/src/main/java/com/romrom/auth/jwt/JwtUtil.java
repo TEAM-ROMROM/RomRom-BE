@@ -181,6 +181,13 @@ public class JwtUtil {
   }
 
   /**
+   * API·소켓 인증용 검증: 유효성 + 액세스 토큰 여부 (리프레시 토큰으로 인증 불가)
+   */
+  public boolean validateAccessToken(String token) throws ExpiredJwtException {
+    return validateToken(token) && ACCESS_CATEGORY.equals(getCategory(token));
+  }
+
+  /**
    * JWT 서명에 사용할 키 생성
    *
    * @return SecretKey 객체

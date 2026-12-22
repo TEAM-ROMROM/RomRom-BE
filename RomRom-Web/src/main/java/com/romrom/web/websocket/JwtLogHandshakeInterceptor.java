@@ -66,7 +66,7 @@ public class JwtLogHandshakeInterceptor implements HandshakeInterceptor {
 
     // ③ JWT 유효성 + ROLE_ADMIN 검증
     try {
-      if (!jwtUtil.validateToken(accessToken)) {
+      if (!jwtUtil.validateAccessToken(accessToken)) {
         log.warn("로그 WebSocket 핸드셰이크 거부 — 유효하지 않은 토큰");
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
         return false;

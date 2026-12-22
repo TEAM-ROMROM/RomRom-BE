@@ -149,6 +149,7 @@ public class TradeRequestService {
   // 거래 요청 취소
   @Transactional
   public void cancelTradeRequest(TradeRequest request) {
+    tradeRequestHistoryRepository.findForStatusChange(request.getTradeRequestHistoryId());
     TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository.findByTradeRequestHistoryIdWithItems(request.getTradeRequestHistoryId())
       .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
 
@@ -176,6 +177,7 @@ public class TradeRequestService {
   // 거래 요청 거절 (행 보존, REJECTED + 거절 시각)
   @Transactional
   public void rejectTradeRequest(TradeRequest request) {
+    tradeRequestHistoryRepository.findForStatusChange(request.getTradeRequestHistoryId());
     TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository.findByTradeRequestHistoryIdWithItems(request.getTradeRequestHistoryId())
       .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
 
@@ -203,6 +205,7 @@ public class TradeRequestService {
   // 거래 완료로 변경
   @Transactional
   public void completeTrade(TradeRequest request) {
+    tradeRequestHistoryRepository.findForStatusChange(request.getTradeRequestHistoryId());
     TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository.findById(request.getTradeRequestHistoryId())
       .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
 
@@ -236,6 +239,7 @@ public class TradeRequestService {
   // 거래 요청 수정
   @Transactional
   public void updateTradeRequest(TradeRequest request) {
+    tradeRequestHistoryRepository.findForStatusChange(request.getTradeRequestHistoryId());
     TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository.findById(request.getTradeRequestHistoryId())
       .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
 
