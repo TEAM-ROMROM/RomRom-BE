@@ -382,7 +382,7 @@ public class ItemService {
   public Item findItemById(UUID itemId) {
     return itemRepository.findByItemIdAndIsDeletedFalse(itemId)
         .orElseThrow(() -> {
-          log.error("요청된 id에 해당하는 물품을 찾을 수 없습니다. 요청id: {}", itemId);
+          log.warn("요청된 id에 해당하는 물품을 찾을 수 없습니다. 요청id: {}", itemId);
           return new CustomException(ErrorCode.ITEM_NOT_FOUND);
         });
   }

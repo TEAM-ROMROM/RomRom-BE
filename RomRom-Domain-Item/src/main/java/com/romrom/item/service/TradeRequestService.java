@@ -67,20 +67,20 @@ public class TradeRequestService {
     memberBlockService.verifyNotBlocked(giveItem.getMember().getMemberId(), takeItem.getMember().getMemberId());
 
     if (giveItem.getMember().getMemberId().equals(takeItem.getMember().getMemberId())) {
-      log.error("자신의 물품에 거래 요청을 보낼 수 없습니다. memberId={}", request.getMember().getMemberId());
+      log.warn("자신의 물품에 거래 요청을 보낼 수 없습니다. memberId={}", request.getMember().getMemberId());
       throw new CustomException(ErrorCode.TRADE_TO_SELF_FORBIDDEN);
     }
 
     if (giveItem.getItemStatus() != ItemStatus.AVAILABLE
       || takeItem.getItemStatus() != ItemStatus.AVAILABLE) {
-      log.error(
+      log.warn(
         "거래 요청에 포함된 물품 중 거래 불가능한 상태의 물품이 있습니다. giveItemId={}, giveItemStatus={}, takeItemId={}, takeItemStatus={}",
         giveItem.getItemId(), giveItem.getItemStatus(), takeItem.getItemId(), takeItem.getItemStatus());
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
 
     if (tradeRequestHistoryRepository.existsTradeRequestBetweenItems(takeItem.getItemId(), giveItem.getItemId())) {
-      log.error("이미 거래 요청이 존재합니다. takeItemId={}, giveItemId={}", takeItem.getItemId(), giveItem.getItemId());
+      log.warn("이미 거래 요청이 존재합니다. takeItemId={}, giveItemId={}", takeItem.getItemId(), giveItem.getItemId());
       throw new CustomException(ErrorCode.ALREADY_REQUESTED_ITEM);
     }
 
@@ -160,12 +160,12 @@ public class TradeRequestService {
 
     if (!takeItem.getMember().getMemberId().equals(member.getMemberId())
       && !giveItem.getMember().getMemberId().equals(member.getMemberId())) {
-      log.error("거래 요청을 보낸 사람 또는 받은 사람만 접근할 수 있습니다. memberId={}", member.getMemberId());
+      log.warn("거래 요청을 보낸 사람 또는 받은 사람만 접근할 수 있습니다. memberId={}", member.getMemberId());
       throw new CustomException(ErrorCode.TRADE_ACCESS_FORBIDDEN);
     }
 
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.PENDING) {
-      log.error("거래 요청이 이미 처리되었습니다. 취소할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
+      log.warn("거래 요청이 이미 처리되었습니다. 취소할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
         tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
@@ -190,7 +190,7 @@ public class TradeRequestService {
 
     // PENDING 상태에서만 거절 가능
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.PENDING) {
-      log.error("거래 요청이 이미 처리되었습니다. 거절할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
+      log.warn("거래 요청이 이미 처리되었습니다. 거절할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
         tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
@@ -217,7 +217,7 @@ public class TradeRequestService {
     verifyItemOwner(request.getMember(), takeItem);
 
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.PENDING) {
-      log.error("거래 요청이 이미 처리되었습니다. 완료할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
+      log.warn("거래 요청이 이미 처리되었습니다. 완료할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
         tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
@@ -257,7 +257,7 @@ public class TradeRequestService {
 
     // 취소 또는 완료 상태면 수정 불가
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.PENDING) {
-      log.error("거래 요청이 수정할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
+      log.warn("거래 요청이 수정할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
         tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
     }
@@ -396,7 +396,7 @@ public class TradeRequestService {
    */
   private void verifyItemOwner(Member member, Item item) {
     if (!item.getMember().getMemberId().equals(member.getMemberId())) {
-      log.error("해당 물품의 소유자가 아닙니다. memberId={}, itemId={}",
+      log.warn("해당 물품의 소유자가 아닙니다. memberId={}, itemId={}",
         member.getMemberId(), item.getItemId());
       throw new CustomException(ErrorCode.INVALID_ITEM_OWNER);
     }

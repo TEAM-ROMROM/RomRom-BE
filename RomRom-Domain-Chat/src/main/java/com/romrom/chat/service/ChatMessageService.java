@@ -133,7 +133,7 @@ public class ChatMessageService {
     // 이미지 메시지인 경우, 내용이 비어있다면 기본 메시지 설정
     if (request.getType().equals(MessageType.LOCATION)) {
       if (request.getLatitude() == null || request.getLongitude() == null) {
-        log.error("위치 메시지 전송 오류 : latitude/longitude 누락. chatRoomId={}, senderId={}", request.getChatRoomId(), senderId);
+        log.warn("위치 메시지 전송 오류 : latitude/longitude 누락. chatRoomId={}, senderId={}", request.getChatRoomId(), senderId);
         throw new CustomException(ErrorCode.INVALID_REQUEST);
       }
       if (isBlank(request.getContent())) {
@@ -386,7 +386,7 @@ public class ChatMessageService {
         .orElseThrow(() -> new CustomException(ErrorCode.CHATROOM_NOT_FOUND));
 
     if (!chatRoom.isMember(memberId)) {
-      log.error("채팅방 회원 검증 오류 : 요청자는 채팅방 멤버가 아닙니다.");
+      log.warn("채팅방 회원 검증 오류 : 요청자는 채팅방 멤버가 아닙니다.");
       throw new CustomException(ErrorCode.NOT_CHATROOM_MEMBER);
     }
     return chatRoom;

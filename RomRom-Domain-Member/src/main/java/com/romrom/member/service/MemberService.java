@@ -292,7 +292,7 @@ public class MemberService {
   public Member findMemberById(UUID memberId) {
     return memberRepository.findById(memberId)
       .orElseThrow(() -> {
-        log.error("PK: {}에 해당하는 회원을 찾을 수 없습니다.", memberId);
+        log.warn("PK: {}에 해당하는 회원을 찾을 수 없습니다.", memberId);
         return new CustomException(ErrorCode.MEMBER_NOT_FOUND);
       });
   }

@@ -312,7 +312,7 @@ public class AuthService {
     Member member = customUserDetails.getMember();
 
     if (member.getAccountStatus() == AccountStatus.SUSPENDED_ACCOUNT) {
-      log.error("정지 계정 토큰 재발급 시도: memberId={}", member.getMemberId());
+      log.warn("정지 계정 토큰 재발급 시도: memberId={}", member.getMemberId());
       throw new SuspendedMemberException(member.getSuspendReason(), member.getSuspendedUntil());
     }
 

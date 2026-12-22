@@ -323,7 +323,7 @@ public class JwtUtil {
   public String extractAccessToken(HttpServletRequest request) {
     String authorizationHeader = request.getHeader("Authorization");
     if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-      log.error("엑세스 토큰이 담긴 헤더가 존재하지 않습니다.");
+      log.warn("엑세스 토큰이 담긴 헤더가 존재하지 않습니다.");
       throw new CustomException(ErrorCode.MISSING_AUTH_TOKEN);
     }
     return authorizationHeader.substring("Bearer ".length()).trim();

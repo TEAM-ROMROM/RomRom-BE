@@ -52,7 +52,7 @@ public class ChatTradeCompletionService {
 
     TradeRequestHistory tradeRequestHistory = getTradeRequestHistory(room);
     if (tradeRequestHistory.getTradeStatus() != TradeStatus.CHATTING) {
-      log.error("교환 완료 요청 불가 상태. tradeRequestHistoryId={}, tradeStatus={}",
+      log.warn("교환 완료 요청 불가 상태. tradeRequestHistoryId={}, tradeStatus={}",
           tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_NOT_ALLOWED);
     }
@@ -80,7 +80,7 @@ public class ChatTradeCompletionService {
     ChatMessage pendingRequestMessage = getPendingTradeCompletionRequest(room.getChatRoomId(), tradeRequestHistory);
 
     if (!pendingRequestMessage.getSenderId().equals(actorId)) {
-      log.error("교환 완료 요청 취소 권한 없음. chatRoomId={}, actorId={}, requestSenderId={}",
+      log.warn("교환 완료 요청 취소 권한 없음. chatRoomId={}, actorId={}, requestSenderId={}",
           room.getChatRoomId(), actorId, pendingRequestMessage.getSenderId());
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_FORBIDDEN);
     }
@@ -107,7 +107,7 @@ public class ChatTradeCompletionService {
     ChatMessage pendingRequestMessage = getPendingTradeCompletionRequest(room.getChatRoomId(), tradeRequestHistory);
 
     if (pendingRequestMessage.getSenderId().equals(actorId)) {
-      log.error("교환 완료 요청 발신자는 본인 요청을 거절할 수 없습니다. chatRoomId={}, actorId={}",
+      log.warn("교환 완료 요청 발신자는 본인 요청을 거절할 수 없습니다. chatRoomId={}, actorId={}",
           room.getChatRoomId(), actorId);
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_FORBIDDEN);
     }
@@ -134,7 +134,7 @@ public class ChatTradeCompletionService {
     ChatMessage pendingRequestMessage = getPendingTradeCompletionRequest(room.getChatRoomId(), tradeRequestHistory);
 
     if (pendingRequestMessage.getSenderId().equals(actorId)) {
-      log.error("교환 완료 요청 발신자는 본인 요청을 확인할 수 없습니다. chatRoomId={}, actorId={}",
+      log.warn("교환 완료 요청 발신자는 본인 요청을 확인할 수 없습니다. chatRoomId={}, actorId={}",
           room.getChatRoomId(), actorId);
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_FORBIDDEN);
     }
@@ -203,13 +203,13 @@ public class ChatTradeCompletionService {
     TradeStatus currentTradeStatus = tradeRequestHistory.getTradeStatus();
 
     if (currentTradeStatus == TradeStatus.TRADED) {
-      log.error("이미 완료된 거래에 대한 교환 완료 요청 처리. tradeRequestHistoryId={}, tradeStatus={}",
+      log.warn("이미 완료된 거래에 대한 교환 완료 요청 처리. tradeRequestHistoryId={}, tradeStatus={}",
           tradeRequestHistory.getTradeRequestHistoryId(), currentTradeStatus);
       throw new CustomException(ErrorCode.TRADE_ALREADY_COMPLETED);
     }
 
     if (currentTradeStatus != TradeStatus.TRADE_COMPLETE_REQUESTED) {
-      log.error("진행 중인 교환 완료 요청이 없는 상태입니다. tradeRequestHistoryId={}, tradeStatus={}",
+      log.warn("진행 중인 교환 완료 요청이 없는 상태입니다. tradeRequestHistoryId={}, tradeStatus={}",
           tradeRequestHistory.getTradeRequestHistoryId(), currentTradeStatus);
       throw new CustomException(ErrorCode.TRADE_COMPLETION_REQUEST_NOT_FOUND);
     }
@@ -255,7 +255,7 @@ public class ChatTradeCompletionService {
         .orElseThrow(() -> new CustomException(ErrorCode.CHAT_USER_STATE_NOT_FOUND));
 
     if (opponentState.isDeleted()) {
-      log.error("상대방이 삭제한 채팅방에서는 교환 완료 요청을 처리할 수 없습니다. chatRoomId={}, opponentId={}", chatRoomId, opponentId);
+      log.warn("상대방이 삭제한 채팅방에서는 교환 완료 요청을 처리할 수 없습니다. chatRoomId={}, opponentId={}", chatRoomId, opponentId);
       throw new CustomException(ErrorCode.CANNOT_SEND_MESSAGE_TO_DELETED_CHATROOM);
     }
   }
@@ -271,7 +271,7 @@ public class ChatTradeCompletionService {
         .orElseThrow(() -> new CustomException(ErrorCode.CHATROOM_NOT_FOUND));
 
     if (!chatRoom.isMember(memberId)) {
-      log.error("채팅방 회원 검증 오류 : 요청자는 채팅방 멤버가 아닙니다.");
+      log.warn("채팅방 회원 검증 오류 : 요청자는 채팅방 멤버가 아닙니다.");
       throw new CustomException(ErrorCode.NOT_CHATROOM_MEMBER);
     }
     return chatRoom;

@@ -85,7 +85,7 @@ public class CustomUserDetails implements UserDetails, Principal, ViewerPrincipa
 
   public void validateExpiration() {
     if (this.getExpiresAt() == null || this.getExpiresAt().isBefore(LocalDateTime.now())) {
-      log.error("사용자: {} 토큰 만료", this.getMemberId());
+      log.warn("사용자: {} 토큰 만료", this.getMemberId());
       throw new CustomException(ErrorCode.EXPIRED_ACCESS_TOKEN);
     }
   }

@@ -29,7 +29,7 @@ public class FileUtil {
    */
   public void validateFile(MultipartFile file) {
     if (file == null || file.isEmpty()) {
-      log.error("요청된 파일이 비어있습니다");
+      log.warn("요청된 파일이 비어있습니다");
       throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
     }
 
@@ -63,7 +63,7 @@ public class FileUtil {
   public String generateFilename(MultipartFile file) {
     String originalFilename = file.getOriginalFilename();
     if (originalFilename == null || originalFilename.isEmpty()) {
-      log.error("요청한 파일의 파일명이 존재하지 않습니다");
+      log.warn("요청한 파일의 파일명이 존재하지 않습니다");
       throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
     }
 
@@ -83,7 +83,7 @@ public class FileUtil {
    */
   public String generateFilenameFromString(String originalFilename) {
     if (originalFilename == null || originalFilename.isEmpty()) {
-      log.error("요청한 파일명이 존재하지 않습니다");
+      log.warn("요청한 파일명이 존재하지 않습니다");
       throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
     }
 

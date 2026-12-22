@@ -57,7 +57,7 @@ public class ReportService {
 
     // 중복 신고 방지
     if (itemReportRepository.existsByItemAndMember(item, request.getMember())) {
-      log.error("같은 아이템의 중복 신고는 불가능합니다.");
+      log.warn("같은 아이템의 중복 신고는 불가능합니다.");
       throw new CustomException(ErrorCode.DUPLICATE_REPORT);
     }
 
@@ -122,13 +122,13 @@ public class ReportService {
 
     // 자기 자신 신고 방지
     if (targetMember.getMemberId().equals(request.getMember().getMemberId())) {
-      log.error("자기 자신을 신고할 수 없습니다.");
+      log.warn("자기 자신을 신고할 수 없습니다.");
       throw new CustomException(ErrorCode.SELF_REPORT);
     }
 
     // 중복 신고 방지
     if (memberReportRepository.existsByTargetMemberAndReporter(targetMember, request.getMember())) {
-      log.error("같은 회원의 중복 신고는 불가능합니다.");
+      log.warn("같은 회원의 중복 신고는 불가능합니다.");
       throw new CustomException(ErrorCode.DUPLICATE_MEMBER_REPORT);
     }
 
@@ -211,11 +211,11 @@ public class ReportService {
       return;
     }
     if (!StringUtils.hasText(extraComment)) {
-      log.error("요청의 extraComment 값이 null 입니다. 유효성 검사 실패.");
+      log.warn("요청의 extraComment 값이 null 입니다. 유효성 검사 실패.");
       throw new CustomException(ErrorCode.NULL_EXTRA_COMMENT);
     }
     if (extraComment.length() > extraCommentMaxLength) {
-      log.error("요청의 extraComment 값이 {} 자 이상입니다. 유효성 검사 실패.", extraCommentMaxLength);
+      log.warn("요청의 extraComment 값이 {} 자 이상입니다. 유효성 검사 실패.", extraCommentMaxLength);
       throw new CustomException(ErrorCode.TOO_LONG_EXTRA_COMMENT);
     }
   }
