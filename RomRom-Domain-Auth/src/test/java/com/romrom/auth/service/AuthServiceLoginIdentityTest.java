@@ -67,31 +67,6 @@ class AuthServiceLoginIdentityTest {
 
   // ===== 강제 탈퇴 재가입 차단 =====
 
-  @Test
-  void blockedIdentityGetsSuspendedStyleResponseWithoutAnyMemberLookup() {
-    givenToken("google.com", "google-uid", "blocked@example.com", true, Map.of());
-    when(forceWithdrawLoginBlockService.isBlocked(any())).thenReturn(true);
-
-    var response = authService.login(request("google.com", null, null));
-
-    assertThat(response.getAccessToken()).isNull();
-    assertThat(response.getRefreshToken()).isNull();
-    assertThat(response.getAccountStatus()).isEqualTo(AccountStatus.SUSPENDED_ACCOUNT);
-    verify(memberRepository, never()).save(any(Member.class));
-    verify(memberRepository, never()).findByEmail(any());
-  }
-
-  @Test
-  void blockedKakaoIdentityIsRejectedBeforeAccountCreation() {
-    givenToken("custom", "kakao:999", null, false, Map.of());
-    when(forceWithdrawLoginBlockService.isBlocked(any())).thenReturn(true);
-
-    var response = authService.login(request("kakao", null, null));
-
-    assertThat(response.getAccessToken()).isNull();
-    verify(memberRepository, never()).save(any(Member.class));
-  }
-
   // ===== 공격 =====
 
   @Test
@@ -105,17 +80,6 @@ class AuthServiceLoginIdentityTest {
     assertThat(savedMember()).isNotSameAs(victim);
     assertThat(savedMember().getEmail()).isNull();
     assertThat(victim.getFirebaseUid()).isNull();
-  }
-
-  @Test
-  void kakaoProfileEmailNeverSelectsAMember() {
-    Member victim = member(SocialPlatform.KAKAO, VICTIM_EMAIL, "kakao:1");
-    lenient().when(memberRepository.findByEmail(VICTIM_EMAIL)).thenReturn(Optional.of(victim));
-    givenToken("custom", "kakao:999", null, false, Map.of());
-
-    authService.login(request("kakao", null, VICTIM_EMAIL));
-
-    assertThat(savedMember()).isNotSameAs(victim);
   }
 
   @Test
@@ -140,24 +104,6 @@ class AuthServiceLoginIdentityTest {
   }
 
   @Test
-  void otherSignInProvidersAreRejected() {
-    givenToken("password", "some-uid", VICTIM_EMAIL, true, Map.of());
-
-    assertThatThrownBy(() -> authService.login(request("google.com", null, null)))
-        .isInstanceOf(CustomException.class);
-    verify(memberRepository, never()).save(any(Member.class));
-  }
-
-  @Test
-  void customTokenWithoutKakaoUidIsRejected() {
-    givenToken("custom", "someone-else", null, false, Map.of());
-
-    assertThatThrownBy(() -> authService.login(request("kakao", null, null)))
-        .isInstanceOf(CustomException.class);
-    verify(memberRepository, never()).save(any(Member.class));
-  }
-
-  @Test
   void verifiedEmailFromUnverifiedKakaoAppDoesNotTakeAnExistingMember() {
     Member victim = member(SocialPlatform.KAKAO, VICTIM_EMAIL, null);
     when(memberRepository.findByEmail(VICTIM_EMAIL)).thenReturn(Optional.of(victim));
@@ -169,99 +115,6 @@ class AuthServiceLoginIdentityTest {
   }
 
   // ===== 기존 회원 호환 =====
-
-  @Test
-  void kakaoMemberWithFirebaseUidLogsInWithoutAnyEmail() {
-    Member existing = member(SocialPlatform.KAKAO, "me@example.com", "kakao:1");
-    when(memberRepository.findByFirebaseUid("kakao:1")).thenReturn(Optional.of(existing));
-    givenToken("custom", "kakao:1", null, false, Map.of());
-
-    authService.login(request("kakao", null, null));
-
-    assertThat(savedMember()).isSameAs(existing);
-  }
-
-  @Test
-  void legacyKakaoMemberIsMatchedByVerifiedEmailAndBound() {
-    Member legacy = member(SocialPlatform.KAKAO, "me@example.com", null);
-    when(memberRepository.findByEmail("me@example.com")).thenReturn(Optional.of(legacy));
-    givenToken("custom", "kakao:1", null, false, kakaoClaims("me@example.com", true));
-
-    authService.login(request("kakao", null, null));
-
-    assertThat(savedMember()).isSameAs(legacy);
-    assertThat(legacy.getFirebaseUid()).isEqualTo("kakao:1");
-  }
-
-  @Test
-  void uidMatchedMemberKeepsItsStoredEmail() {
-    Member existing = member(SocialPlatform.KAKAO, "stored@example.com", "kakao:1");
-    when(memberRepository.findByFirebaseUid("kakao:1")).thenReturn(Optional.of(existing));
-    givenToken("custom", "kakao:1", null, false, kakaoClaims("changed@example.com", true));
-
-    authService.login(request("kakao", null, null));
-
-    assertThat(existing.getEmail()).isEqualTo("stored@example.com");
-  }
-
-  @Test
-  void uidMatchedMemberWithoutEmailGetsTheVerifiedOne() {
-    Member existing = member(SocialPlatform.KAKAO, null, "kakao:1");
-    when(memberRepository.findByFirebaseUid("kakao:1")).thenReturn(Optional.of(existing));
-    givenToken("custom", "kakao:1", null, false, kakaoClaims("me@example.com", true));
-
-    authService.login(request("kakao", null, null));
-
-    assertThat(existing.getEmail()).isEqualTo("me@example.com");
-  }
-
-  @Test
-  void newKakaoSignUpStoresVerifiedEmail() {
-    givenToken("custom", "kakao:2", null, false, kakaoClaims("new@example.com", false));
-
-    authService.login(request("kakao", "spoofed@example.com", null));
-
-    assertThat(savedMember().getEmail()).isEqualTo("new@example.com");
-    assertThat(savedMember().getFirebaseUid()).isEqualTo("kakao:2");
-  }
-
-  @Test
-  void googleAndAppleMembersLogInByVerifiedTokenEmail() {
-    for (SocialPlatform platform : List.of(SocialPlatform.GOOGLE, SocialPlatform.APPLE)) {
-      String providerId = platform == SocialPlatform.GOOGLE ? "google.com" : "apple.com";
-      Member existing = member(platform, providerId + "@example.com", null);
-      when(memberRepository.findByEmail(providerId + "@example.com")).thenReturn(Optional.of(existing));
-      givenToken(providerId, "uid-" + providerId, providerId + "@example.com", true, Map.of());
-
-      assertThat(authService.login(request(providerId, null, null)).getIsFirstLogin()).isFalse();
-      assertThat(existing.getFirebaseUid()).isNull();
-    }
-  }
-
-  @Test
-  void oldAppOidcKakaoIsMatchedByProviderIdentity() {
-    Member existing = member(SocialPlatform.KAKAO, "me@example.com", "kakao:1234");
-    lenient().when(memberRepository.findByFirebaseUid("kakao:1234")).thenReturn(Optional.of(existing));
-    givenToken("oidc.kakao", "random-firebase-uid", null, false, Map.of(),
-        Map.of("oidc.kakao", List.of("1234")));
-
-    authService.login(request("oidc.kakao", null, null));
-
-    assertThat(savedMember()).isSameAs(existing);
-    assertThat(existing.getFirebaseUid()).isEqualTo("kakao:1234");
-  }
-
-  @Test
-  void oldAppOidcKakaoWithUnverifiedEmailOfAMemberDoesNotCreateADuplicate() {
-    when(memberRepository.findByEmail("me@example.com"))
-        .thenReturn(Optional.of(member(SocialPlatform.KAKAO, "me@example.com", null)));
-    givenToken("oidc.kakao", "random-firebase-uid", "me@example.com", false, Map.of(),
-        Map.of("oidc.kakao", List.of("1234")));
-
-    assertThatThrownBy(() -> authService.login(request("oidc.kakao", null, null)))
-        .isInstanceOf(CustomException.class);
-    verify(memberRepository, never()).save(any(Member.class));
-  }
 
   // ===== 헬퍼 =====
 

@@ -11,11 +11,8 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
-import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import io.jsonwebtoken.security.SignatureException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.LocalDateTime;
 import java.time.Instant;
@@ -168,14 +165,9 @@ public class JwtUtil {
     } catch (ExpiredJwtException e) {
       log.warn("JWT 토큰이 만료되었습니다: {}", e.getMessage());
       throw e; // 만료된 토큰 예외를 호출한 쪽으로 전달
-    } catch (UnsupportedJwtException e) {
-      log.warn("지원되지 않는 JWT 토큰입니다: {}", e.getMessage());
-    } catch (MalformedJwtException e) {
-      log.warn("형식이 잘못된 JWT 토큰입니다: {}", e.getMessage());
-    } catch (SignatureException e) {
-      log.warn("JWT 서명이 유효하지 않습니다: {}", e.getMessage());
-    } catch (IllegalArgumentException e) {
-      log.warn("JWT 토큰이 비어있거나 null입니다: {}", e.getMessage());
+    } catch (JwtException | IllegalArgumentException e) {
+      // 형식·서명·키 불일치(WeakKeyException 포함)·빈 값 > 무효 토큰 (#911)
+      log.warn("유효하지 않은 JWT 토큰입니다: {} {}", e.getClass().getSimpleName(), e.getMessage());
     }
     return false;
   }

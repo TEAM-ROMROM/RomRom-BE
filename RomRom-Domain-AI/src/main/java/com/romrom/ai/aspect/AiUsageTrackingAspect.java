@@ -43,6 +43,7 @@ public class AiUsageTrackingAspect {
     boolean isInvocationSuccess = true;
     String capturedErrorMessage = null;
 
+    AiTokenUsage.take(); // 이전 호출의 남은 값 제거
     try {
       methodReturnValue = joinPoint.proceed();
       return methodReturnValue;
@@ -78,7 +79,8 @@ public class AiUsageTrackingAspect {
             isInvocationSuccess,
             capturedErrorMessage,
             responseDurationMs,
-            resolvedModelName
+            resolvedModelName,
+            AiTokenUsage.take()
         );
       } catch (Exception aspectException) {
         log.warn("AiUsageTrackingAspect 기록 실패 (원래 메서드 결과는 영향 없음): {}", aspectException.getMessage());

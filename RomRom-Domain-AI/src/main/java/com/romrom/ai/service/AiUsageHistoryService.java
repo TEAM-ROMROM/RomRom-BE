@@ -2,6 +2,7 @@ package com.romrom.ai.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.romrom.ai.aspect.AiTokenUsage;
 import com.romrom.ai.entity.mongo.AiUsageHistory;
 import com.romrom.ai.repository.mongo.AiUsageHistoryRepository;
 import com.romrom.common.constant.AiUsageType;
@@ -48,7 +49,8 @@ public class AiUsageHistoryService {
       Boolean isSuccess,
       String errorMessage,
       Long durationMs,
-      String modelName
+      String modelName,
+      AiTokenUsage tokenUsage
   ) {
     try {
       Map<String, Object> maskedRequestPayload = sanitizePayload(requestPayload);
@@ -68,6 +70,10 @@ public class AiUsageHistoryService {
           .errorMessage(errorMessage)
           .durationMs(durationMs)
           .modelName(modelName)
+          .inputTokens(tokenUsage == null ? null : tokenUsage.inputTokens())
+          .outputTokens(tokenUsage == null ? null : tokenUsage.outputTokens())
+          .inputCharacters(tokenUsage == null ? null : tokenUsage.inputCharacters())
+          .estimatedCostUsd(tokenUsage == null ? null : tokenUsage.estimatedCostUsd())
           .build();
 
       aiUsageHistoryRepository.save(aiUsageHistoryEntity);
