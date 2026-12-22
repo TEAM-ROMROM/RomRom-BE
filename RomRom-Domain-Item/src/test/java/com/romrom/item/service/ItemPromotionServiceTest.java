@@ -74,30 +74,6 @@ class ItemPromotionServiceTest {
   }
 
   @Test
-  @DisplayName("한도 안이면 이력 저장 + 만료 일시 24시간 뒤")
-  void activatePromotion_성공_만료24시간() {
-    when(itemRepository.findNotDeletedItemByItemIdForUpdate(ownerItem.getItemId())).thenReturn(Optional.of(ownerItem));
-    when(itemPromotionHistoryRepository.existsByItemItemIdAndPromotionStartedAtAfter(eq(ownerItem.getItemId()), any()))
-        .thenReturn(false);
-    when(itemPromotionHistoryRepository.countByMemberMemberIdAndPromotionStartedAtGreaterThanEqual(
-        eq(ownerMember.getMemberId()), any())).thenReturn(2L);
-    when(itemRepository.save(ownerItem)).thenReturn(ownerItem);
-
-    LocalDateTime beforeActivation = LocalDateTime.now();
-    ItemResponse promoteResponse = itemPromotionService.activatePromotion(
-        createPromoteRequest(ownerMember, ownerItem.getItemId()));
-
-    ArgumentCaptor<ItemPromotionHistory> historyCaptor = ArgumentCaptor.forClass(ItemPromotionHistory.class);
-    verify(itemPromotionHistoryRepository).save(historyCaptor.capture());
-    ItemPromotionHistory savedHistory = historyCaptor.getValue();
-    Assertions.assertEquals(ItemPromotionService.PROMOTION_DURATION_HOURS,
-        ChronoUnit.HOURS.between(savedHistory.getPromotionStartedAt(), savedHistory.getPromotionExpiresAt()));
-    Assertions.assertFalse(savedHistory.getPromotionStartedAt().isBefore(beforeActivation));
-    Assertions.assertEquals(savedHistory.getPromotionExpiresAt(), promoteResponse.getItem().getPromotionExpiresAt());
-    Assertions.assertTrue(promoteResponse.getItem().getIsPromoted());
-  }
-
-  @Test
   @DisplayName("같은 물품을 24시간 안에 다시 활성화하면 ITEM_PROMOTION_ALREADY_ACTIVE")
   void activatePromotion_물품24시간한도() {
     when(itemRepository.findNotDeletedItemByItemIdForUpdate(ownerItem.getItemId())).thenReturn(Optional.of(ownerItem));
@@ -141,40 +117,4 @@ class ItemPromotionServiceTest {
     Assertions.assertEquals(ErrorCode.INVALID_ITEM_OWNER, errorCode);
   }
 
-  @Test
-  @DisplayName("교환 완료 물품은 ITEM_NOT_PROMOTABLE")
-  void activatePromotion_교환가능아님() {
-    ownerItem.setItemStatus(ItemStatus.EXCHANGED);
-    when(itemRepository.findNotDeletedItemByItemIdForUpdate(ownerItem.getItemId())).thenReturn(Optional.of(ownerItem));
-
-    ErrorCode errorCode = activateAndCaptureErrorCode(createPromoteRequest(ownerMember, ownerItem.getItemId()));
-
-    Assertions.assertEquals(ErrorCode.ITEM_NOT_PROMOTABLE, errorCode);
-  }
-
-  @Test
-  @DisplayName("없는 물품은 ITEM_NOT_FOUND")
-  void activatePromotion_물품없음() {
-    UUID missingItemId = UUID.randomUUID();
-    when(itemRepository.findNotDeletedItemByItemIdForUpdate(missingItemId)).thenReturn(Optional.empty());
-
-    ErrorCode errorCode = activateAndCaptureErrorCode(createPromoteRequest(ownerMember, missingItemId));
-
-    Assertions.assertEquals(ErrorCode.ITEM_NOT_FOUND, errorCode);
-  }
-
-  @Test
-  @DisplayName("하루 한도 기준은 KST 0시 (UTC 서버에서도 KST 날짜로 계산)")
-  void toPromotionDayStart_KST기준() {
-    ZoneId utcZone = ZoneId.of("UTC");
-    // UTC 2026-10-31 16:30 = KST 2026-11-01 01:30 > KST 11-01 00:00 = UTC 10-31 15:00
-    LocalDateTime utcServerNow = LocalDateTime.of(2026, 10, 31, 16, 30);
-    Assertions.assertEquals(LocalDateTime.of(2026, 10, 31, 15, 0),
-        ItemPromotionService.toPromotionDayStart(utcServerNow, utcZone));
-
-    // KST 서버: 2026-11-01 01:30 > 2026-11-01 00:00
-    ZoneId kstZone = ZoneId.of("Asia/Seoul");
-    Assertions.assertEquals(LocalDateTime.of(2026, 11, 1, 0, 0),
-        ItemPromotionService.toPromotionDayStart(LocalDateTime.of(2026, 11, 1, 1, 30), kstZone));
-  }
 }

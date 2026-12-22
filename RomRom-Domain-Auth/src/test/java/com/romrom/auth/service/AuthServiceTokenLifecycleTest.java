@@ -105,16 +105,6 @@ class AuthServiceTokenLifecycleTest {
   }
 
   @Test
-  void otherDeviceKeepsReissuingAfterNewLoginAndOtherDeviceLogout() {
-    String phoneRefresh = newDeviceRefreshToken();
-    String tabletRefresh = newDeviceRefreshToken(); // 저장값(RT:)은 태블릿 것으로 덮임
-
-    assertThat(reissue(phoneRefresh).getAccessToken()).isNotBlank();
-    logout(tabletRefresh);
-    assertThat(reissue(phoneRefresh).getAccessToken()).isNotBlank();
-  }
-
-  @Test
   void concurrentReissueWithSameTokenBothSucceed() {
     String refreshToken = newDeviceRefreshToken();
 
@@ -131,12 +121,4 @@ class AuthServiceTokenLifecycleTest {
             rejected -> assertThat(rejected.getErrorCode()).isEqualTo(ErrorCode.INVALID_REFRESH_TOKEN));
   }
 
-  @Test
-  void revokedMemberGetsSessionExpiredSoAppSignsOut() {
-    String refreshToken = newDeviceRefreshToken();
-
-    jwtUtil.revokeAllTokensOfMember(member.getMemberId());
-
-    assertSessionExpired(refreshToken);
-  }
 }

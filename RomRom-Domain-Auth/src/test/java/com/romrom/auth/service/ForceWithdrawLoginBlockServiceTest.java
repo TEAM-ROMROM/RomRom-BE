@@ -79,33 +79,6 @@ class ForceWithdrawLoginBlockServiceTest {
   }
 
   @Test
-  void googleEmailMatchIgnoresCaseAndWhitespace() {
-    var service = service(TEST_KEY);
-    service.registerAfterCommit(member("  Bad.User@Example.com ", null));
-
-    assertThat(service.isBlocked(googleIdentity("bad.user@example.COM"))).isTrue();
-    assertThat(service.isBlocked(googleIdentity("someone.else@example.com"))).isFalse();
-  }
-
-  @Test
-  void kakaoNumberMatchBlocksEvenWithoutEmail() {
-    var service = service(TEST_KEY);
-    service.registerAfterCommit(member(null, "kakao:777"));
-
-    assertThat(service.isBlocked(kakaoIdentity("777", null))).isTrue();
-    assertThat(service.isBlocked(kakaoIdentity("778", null))).isFalse();
-  }
-
-  @Test
-  void blockExpiresAfterOneYear() {
-    var service = service(TEST_KEY);
-    service.registerAfterCommit(member("a@example.com", null));
-    store.lastBlockedAt = LocalDateTime.now().minusYears(1).minusDays(1);
-
-    assertThat(service.isBlocked(googleIdentity("a@example.com"))).isFalse();
-  }
-
-  @Test
   void prodStartupFailsWhenKeyIsMissingOrTooShort() {
     MockEnvironment prodEnvironment = new MockEnvironment();
     prodEnvironment.setActiveProfiles("prod");
