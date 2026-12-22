@@ -40,6 +40,11 @@ public class ImageDeletionGuard {
     return !isUploadedByOther && findReferenceOwnerIds(fileName).isEmpty();
   }
 
+  // 어느 도메인도 참조하지 않는 파일 (고아 이미지 정리)
+  public boolean isUnreferenced(String fileName) {
+    return findReferenceOwnerIds(fileName).isEmpty();
+  }
+
   private Set<UUID> findReferenceOwnerIds(String fileName) {
     return imageReferenceSources.stream()
         .flatMap(referenceSource -> referenceSource.findOwnerIds(fileName).stream())

@@ -13,11 +13,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.concurrent.CompletionException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.HeuristicCompletionException;
+import org.springframework.validation.BindException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -25,6 +28,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
+
+  // Spring Data의 id null 예외 문구
+  private static final String NULL_ID_MESSAGE = "must not be null";
 
   @ExceptionHandler(SuspendedMemberException.class)
   public ResponseEntity<SuspendedMemberResponse> handleSuspendedMemberException(SuspendedMemberException e) {
@@ -127,10 +133,19 @@ public class GlobalExceptionHandler {
     }
     if (e instanceof HttpMessageNotReadableException
         || e instanceof TypeMismatchException
-        || e instanceof MultipartException) {
+        || e instanceof MultipartException
+        || e instanceof BindException
+        || e instanceof PropertyReferenceException
+        || isMissingIdError(e)) {
       return HttpStatus.BAD_REQUEST;
     }
     return null;
+  }
+
+  // 필수 id 누락 (findById(null)): 요청 값 문제
+  private boolean isMissingIdError(Exception e) {
+    return e instanceof InvalidDataAccessApiUsageException
+        && String.valueOf(e.getMessage()).contains(NULL_ID_MESSAGE);
   }
 
   /**

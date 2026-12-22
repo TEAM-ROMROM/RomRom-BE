@@ -70,7 +70,7 @@ public class TokenAuthenticationFilter extends OncePerRequestFilter {
       }
 
       // 토큰 검증: 토큰이 유효하면 인증 설정
-      if (token != null && jwtUtil.validateToken(token)) {
+      if (token != null && jwtUtil.validateAccessToken(token)) {
         Authentication authentication = jwtUtil.getAuthentication(token);
 
         // 제재 상태 체크: SUSPENDED_ACCOUNT면 403 응답 반환

@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -32,6 +34,11 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       )
       """, nativeQuery = true)
   boolean existsTradeRequestBetweenItems(@Param("takeItemId") UUID takeItemId, @Param("giveItemId") UUID giveItemId);
+
+  // 상태 변경 전 행 잠금: 동시 수락·취소·거절의 덮어쓰기 방지 (다른 조회보다 먼저 호출)
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT trh FROM TradeRequestHistory trh WHERE trh.tradeRequestHistoryId = :historyId")
+  Optional<TradeRequestHistory> findForStatusChange(@Param("historyId") UUID historyId);
 
   Optional<TradeRequestHistory> findByTakeItemAndGiveItem(Item takeItem, Item giveItem);
 

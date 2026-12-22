@@ -91,7 +91,7 @@ public class AdminJwtAuthenticationFilter extends OncePerRequestFilter {
             // 토큰 검증
             if (accessToken != null) {
                 try {
-                    if (!jwtUtil.validateToken(accessToken)) {
+                    if (!jwtUtil.validateAccessToken(accessToken)) {
                         log.warn("관리자 토큰 유효성 실패");
                         if (!response.isCommitted()) {
                             handleUnauthorized(response, isApiRequest);

@@ -20,6 +20,7 @@ import com.romrom.member.entity.Member;
 import com.romrom.member.entity.mongo.LocationUsageSource;
 import com.romrom.member.service.LocationUsageRecordService;
 import com.romrom.member.service.MemberBlockService;
+import com.romrom.storage.service.StorageService;
 import com.romrom.notification.event.ChatMessageReceivedEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,12 +34,17 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ChatMessageService {
+  // 채팅 이미지 메시지 1건의 최대 장수
+  private static final int MAX_CHAT_IMAGE_COUNT = 10;
+
   private final ChatRoomRepository chatRoomRepository;
   private final ChatMessageRepository chatMessageRepository;
   private final ChatWebSocketService chatWebSocketService;
@@ -48,6 +54,7 @@ public class ChatMessageService {
   private final UgcFilterService ugcFilterService;
   private final ChatActionRecommendationService chatActionRecommendationService;
   private final LocationUsageRecordService locationUsageRecordService;
+  private final StorageService storageService;
 
   // 메시지 조회
   @Transactional(readOnly = true)
@@ -134,8 +141,14 @@ public class ChatMessageService {
       }
     }
 
-    if(request.getType().equals(MessageType.IMAGE) && isBlank(request.getContent())) {
-      request.setContent("사진을 보냈습니다.");
+    if (request.getType().equals(MessageType.IMAGE)) {
+      verifyChatImageUrls(request.getImageUrls(), senderId);
+      if (isBlank(request.getContent())) {
+        request.setContent("사진을 보냈습니다.");
+      }
+    } else {
+      // 이미지 외 메시지는 주소를 저장하지 않음
+      request.setImageUrls(new ArrayList<>());
     }
     // 메시지 저장
     ChatMessage message = chatMessageRepository.save(ChatMessage.fromChatMessageRequest(request, senderId, recipientId));
@@ -154,6 +167,15 @@ public class ChatMessageService {
         true
     );
     publishRecommendationEvent(message, senderId, recipientId, opponentState);
+  }
+
+  // 채팅 이미지: 1장 이상 10장 이하, 우리 저장소 주소만 허용
+  private void verifyChatImageUrls(List<String> imageUrls, UUID senderId) {
+    if (imageUrls == null || imageUrls.isEmpty() || imageUrls.size() > MAX_CHAT_IMAGE_COUNT
+        || !imageUrls.stream().allMatch(storageService::isStoredImageUrl)) {
+      log.warn("[chat image] rejected 400 : senderId={}", senderId);
+      throw new CustomException(ErrorCode.INVALID_REQUEST);
+    }
   }
 
   /**

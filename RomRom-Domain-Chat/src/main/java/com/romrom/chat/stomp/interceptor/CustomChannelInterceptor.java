@@ -83,7 +83,7 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
       throw new CustomException(ErrorCode.UNAUTHORIZED);
     }
     String token = bearerToken.substring(7);
-    if (!jwtUtil.validateToken(token)) {
+    if (!jwtUtil.validateAccessToken(token)) {
       log.error("토큰이 유효하지 않습니다.");
       throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
     }
