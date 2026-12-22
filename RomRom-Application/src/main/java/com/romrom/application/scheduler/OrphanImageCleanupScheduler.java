@@ -1,14 +1,13 @@
 package com.romrom.application.scheduler;
 
-import com.romrom.item.repository.postgres.ItemImageRepository;
 import com.romrom.storage.properties.MinioProperties;
+import com.romrom.storage.service.ImageDeletionGuard;
 import com.romrom.storage.service.MinIoFileServiceImpl;
+import com.romrom.storage.util.FileUtil;
 import com.romrom.storage.util.MinioUtil;
 import io.minio.messages.Item;
 import java.time.ZonedDateTime;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Component;
 /**
  * 고아(Orphan) 이미지 자동 정리 스케줄러
  *
- * MinIO 저장소에 존재하지만 DB(ItemImage)에 참조되지 않는 파일을 주기적으로 탐지 및 삭제합니다.
+ * MinIO 저장소에 존재하지만 어느 도메인(물품·채팅·프로필·알림 등)도 참조하지 않는 파일을 주기적으로 탐지 및 삭제합니다.
  * - 실행 주기: 매주 일요일 새벽 3시
  * - 삭제 대상: 생성일이 7일 이상 경과한 고아 이미지
  */
@@ -31,7 +30,7 @@ public class OrphanImageCleanupScheduler {
   private final MinioUtil minioUtil;
   private final MinioProperties minioProperties;
   private final MinIoFileServiceImpl minIoFileService;
-  private final ItemImageRepository itemImageRepository;
+  private final ImageDeletionGuard imageDeletionGuard;
 
   // TODO: 일주일 확인 후 수정
 //  @Scheduled(cron = "0 0 3 * * SUN")
@@ -44,10 +43,7 @@ public class OrphanImageCleanupScheduler {
       List<Item> minioObjectList = minioUtil.listObjects(bucketName, MinioUtil.PUBLIC_IMAGES_PATH, true);
       log.info("MinIO 저장소 파일 수: {}", minioObjectList.size());
 
-      // 2. DB에 저장된 전체 이미지 URL을 Set으로 조회
-      Set<String> dbImageUrlSet = new HashSet<>(itemImageRepository.findAllImageUrls());
-
-      // 3. 고아 이미지 탐지 및 삭제
+      // 2. 고아 이미지 탐지 및 삭제
       ZonedDateTime orphanThreshold = ZonedDateTime.now().minusDays(ORPHAN_THRESHOLD_DAYS);
       int orphanCount = 0;
       int deletedCount = 0;
@@ -64,11 +60,10 @@ public class OrphanImageCleanupScheduler {
           continue;
         }
 
-        // MinIO 파일의 URL을 빌드하여 DB에 존재하는지 확인
+        // 물품·채팅·프로필·알림 등 모든 참조 확인
         String objectName = minioObject.objectName();
-        String imageUrl = minIoFileService.buildImageUrl(objectName);
 
-        if (!dbImageUrlSet.contains(imageUrl)) {
+        if (imageDeletionGuard.isUnreferenced(FileUtil.extractFileName(objectName))) {
           orphanCount++;
           try {
             minIoFileService.deleteFile(objectName);

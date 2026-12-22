@@ -4,6 +4,7 @@ import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.dto.DailyCountProjection;
 import com.romrom.common.dto.GroupCountProjection;
 import com.romrom.member.entity.Member;
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -12,11 +13,17 @@ import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface MemberRepository extends JpaRepository<Member, UUID> {
+
+  // 받은 좋아요 수 갱신용 행 잠금 (동시 증감 유실 방지)
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select m from Member m where m.memberId = :memberId")
+  Optional<Member> findForCounterUpdate(@Param("memberId") UUID memberId);
 
   Optional<Member> findByEmail(String email);
 

@@ -1,10 +1,10 @@
 package com.romrom.storage.util;
 
-import static com.romrom.common.util.CommonUtil.nvl;
-
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.storage.constant.MimeType;
+import java.io.IOException;
+import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -15,6 +15,9 @@ import org.springframework.web.multipart.MultipartFile;
 @Slf4j
 @UtilityClass
 public class FileUtil {
+
+  // 이미지 형식 판별에 필요한 앞부분 길이
+  private static final int IMAGE_SIGNATURE_BYTES = 12;
 
   // 허용대상: 유니코드 글자, 숫자, 점(.), 공백
   private static final Pattern SPECIAL_CHARS = Pattern.compile("[^\\p{L}\\p{N}\\.\\s]");
@@ -30,24 +33,25 @@ public class FileUtil {
       throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
     }
 
-    String mimeType = file.getContentType();
-    if (nvl(mimeType, "").isEmpty()) {
-      log.error("Mime 타입이 비어있습니다.");
-      throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
-    }
-    if ("application/octet-stream".equals(mimeType)) {
-      String inferredMimeType = MimeType.inferMimeTypeFromFilename(file.getOriginalFilename());
-      if (inferredMimeType != null) {
-        log.debug("application/octet-stream → 확장자로 MIME 타입 추론: filename={}, inferredMimeType={}", file.getOriginalFilename(), inferredMimeType);
-        mimeType = inferredMimeType;
-      }
-    }
-    if (!MimeType.isValidImageMimeType(mimeType)) {
-      log.error("유효하지 않은 이미지 Mime 타입입니다. 요청된 MimeType: {}", mimeType);
+    String detectedMimeType = detectImageMimeType(file);
+    if (detectedMimeType == null) {
+      log.warn("[image upload] rejected : not an image, contentType={}", file.getContentType());
       throw new CustomException(ErrorCode.INVALID_FILE_REQUEST);
     }
 
-    log.debug("파일 검증 성공: {}, MIME={}", file.getOriginalFilename(), mimeType);
+    log.debug("파일 검증 성공: {}, MIME={}", file.getOriginalFilename(), detectedMimeType);
+  }
+
+  /**
+   * 파일 내용 기준 이미지 MIME 타입 (읽기 실패·이미지 아님 > null)
+   */
+  public String detectImageMimeType(MultipartFile file) {
+    try (InputStream inputStream = file.getInputStream()) {
+      return MimeType.detectImageMimeType(inputStream.readNBytes(IMAGE_SIGNATURE_BYTES));
+    } catch (IOException exception) {
+      log.warn("파일 앞부분 읽기 실패: {}", exception.getMessage());
+      return null;
+    }
   }
 
   /**
