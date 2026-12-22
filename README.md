@@ -346,6 +346,6 @@ docker-compose up -d
 
 **Made with ❤️ by TEAM-ROMROM**
 
-[🌐 Website](https://romrom.suhsaechan.kr) | [💻 GitHub](https://github.com/TEAM-ROMROM)
+[🌐 Website](https://team-romrom.github.io/) | [💻 GitHub](https://github.com/TEAM-ROMROM)
 
 </div>
