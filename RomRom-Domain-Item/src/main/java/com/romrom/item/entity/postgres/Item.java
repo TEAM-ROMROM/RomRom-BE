@@ -111,6 +111,10 @@ public class Item extends BasePostgresEntity {
   @JsonIgnore
   private Boolean isDeleted = false;
 
+  // 삭제 시각: 삭제 후 30일 뒤 거래 희망 장소를 비우는 기준 (#924)
+  @JsonIgnore
+  private LocalDateTime deletedDate;
+
   @Enumerated(EnumType.STRING)
   private ItemAdminDeleteReason adminDeleteReason; // 관리자 삭제 사유 카테고리
 

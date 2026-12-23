@@ -1,12 +1,14 @@
 package com.romrom.application.service;
 
 import com.romrom.ai.entity.mongo.AiUsageHistory;
+import com.romrom.chat.entity.mongo.ChatMessage;
 import com.romrom.chat.entity.postgres.ChatRoom;
 import com.romrom.chat.repository.postgres.ChatRoomRepository;
 import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.constant.SystemConfigKeys;
 import com.romrom.common.repository.AdminAuditLogRepository;
 import com.romrom.common.service.SystemConfigCacheService;
+import com.romrom.item.repository.postgres.ItemRepository;
 import com.romrom.member.entity.mongo.LoginHistory;
 import com.romrom.report.enums.ReportStatus;
 import com.romrom.report.repository.ChatMessageReportRepository;
@@ -19,10 +21,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
 
 /**
- * 보관 기간 정리: 채팅방, 접속 기록, AI 처리 기록, 관리자 접속 기록
+ * 보관 기간 정리: 채팅방, 접속 기록, AI 처리 기록, 관리자 접속 기록, 위치 좌표(채팅·삭제 물품)
  * 항목마다 대상 건수 확인 > 스위치 꺼짐이면 종료 > 삭제 (삭제는 되돌릴 수 없음)
  */
 @Service
@@ -33,9 +36,12 @@ public class RetentionCleanupService {
   // 기본 보존 일수 (system_config 값 우선)
   private static final int DEFAULT_CHAT_ROOM_DAYS = 30;
   private static final int DEFAULT_CHAT_ARCHIVE_DAYS = 90;
-  private static final int DEFAULT_LOGIN_HISTORY_DAYS = 90;
+  // 통신비밀보호법 시행령 제41조②2호: 접속 로그 3개월 이상 (최대 92일) > 93일
+  private static final int DEFAULT_LOGIN_HISTORY_DAYS = 93;
   private static final int DEFAULT_AI_USAGE_DAYS = 90;
   private static final int DEFAULT_ADMIN_AUDIT_DAYS = 730;
+  private static final int DEFAULT_CHAT_LOCATION_DAYS = 30;
+  private static final int DEFAULT_DELETED_ITEM_LOCATION_DAYS = 30;
   // 1회 실행에서 지우는 채팅방 상한
   private static final int MAX_CHAT_ROOMS_PER_RUN = 100;
   // 처리가 끝나지 않은 신고: 해당 채팅방은 보존
@@ -48,6 +54,7 @@ public class RetentionCleanupService {
   private final ChatMessageReportRepository chatMessageReportRepository;
   private final AdminAuditLogRepository adminAuditLogRepository;
   private final MongoTemplate mongoTemplate;
+  private final ItemRepository itemRepository;
 
   // 항목별 정리 (하나가 실패해도 나머지는 계속)
   public void cleanupExpiredRecords() {
@@ -60,6 +67,8 @@ public class RetentionCleanupService {
         SystemConfigKeys.RETENTION_AI_USAGE_ENABLED,
         SystemConfigKeys.RETENTION_AI_USAGE_DAYS, DEFAULT_AI_USAGE_DAYS));
     runSafely("admin audit", this::cleanupAdminAuditLogs);
+    runSafely("chat location", this::clearChatLocations);
+    runSafely("deleted item location", this::clearDeletedItemLocations);
   }
 
   private void cleanupChatRooms() {
@@ -118,6 +127,51 @@ public class RetentionCleanupService {
     log.info("[retention] admin audit : expired={}, deletionEnabled={}", expiredCount, isEnabled);
     if (isEnabled && expiredCount > 0) {
       log.info("[retention] admin audit deleted : count={}", adminAuditLogRepository.deleteCreatedBefore(threshold));
+    }
+  }
+
+  // 채팅 위치 메시지·약속 장소: 보낸 지 보관 기간이 지나면 좌표와 장소명만 비움 (대화는 남김, 처리 중 신고 채팅방 제외)
+  private void clearChatLocations() {
+    LocalDateTime threshold =
+        expiryThreshold(SystemConfigKeys.RETENTION_CHAT_LOCATION_DAYS, DEFAULT_CHAT_LOCATION_DAYS);
+    Set<UUID> reportedChatRoomIds = chatMessageReportRepository.findChatRoomIdsByStatusIn(OPEN_REPORT_STATUSES);
+    Query messageQuery = Query.query(Criteria.where("createdDate").lt(threshold)
+        .and("chatRoomId").nin(reportedChatRoomIds)
+        .and("latitude").ne(null));
+    // 약속 시각이 아직 남은 약속은 장소 유지
+    Query appointmentQuery = Query.query(Criteria.where("createdDate").lt(threshold)
+        .and("chatRoomId").nin(reportedChatRoomIds)
+        .and("appointment.appointmentAt").lt(threshold)
+        .orOperator(Criteria.where("appointment.latitude").ne(null), Criteria.where("appointment.placeName").ne(null)));
+    long messageCount = mongoTemplate.count(messageQuery, ChatMessage.class);
+    long appointmentCount = mongoTemplate.count(appointmentQuery, ChatMessage.class);
+    boolean isEnabled = isDeletionEnabled(SystemConfigKeys.RETENTION_CHAT_LOCATION_ENABLED);
+    log.info("[retention] chat location : expiredMessages={}, expiredAppointments={}, deletionEnabled={}",
+        messageCount, appointmentCount, isEnabled);
+    if (!isEnabled) {
+      return;
+    }
+    long clearedMessages = mongoTemplate
+        .updateMulti(messageQuery, new Update().unset("latitude").unset("longitude"), ChatMessage.class)
+        .getModifiedCount();
+    long clearedAppointments = mongoTemplate
+        .updateMulti(appointmentQuery,
+            new Update().unset("appointment.latitude").unset("appointment.longitude").unset("appointment.placeName"),
+            ChatMessage.class)
+        .getModifiedCount();
+    log.info("[retention] chat location cleared : messages={}, appointments={}", clearedMessages, clearedAppointments);
+  }
+
+  // 삭제한 물품: 삭제 후 보관 기간이 지나면 거래 희망 장소 좌표만 비움
+  private void clearDeletedItemLocations() {
+    LocalDateTime threshold = expiryThreshold(
+        SystemConfigKeys.RETENTION_DELETED_ITEM_LOCATION_DAYS, DEFAULT_DELETED_ITEM_LOCATION_DAYS);
+    long expiredCount = itemRepository.countExpiredDeletedItemLocations(threshold);
+    boolean isEnabled = isDeletionEnabled(SystemConfigKeys.RETENTION_DELETED_ITEM_LOCATION_ENABLED);
+    log.info("[retention] deleted item location : expired={}, deletionEnabled={}", expiredCount, isEnabled);
+    if (isEnabled && expiredCount > 0) {
+      log.info("[retention] deleted item location cleared : count={}",
+          itemRepository.clearExpiredDeletedItemLocations(threshold));
     }
   }
 

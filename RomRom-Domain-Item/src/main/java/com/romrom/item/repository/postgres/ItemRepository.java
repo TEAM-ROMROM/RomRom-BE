@@ -1,5 +1,6 @@
 package com.romrom.item.repository.postgres;
 
+import org.springframework.transaction.annotation.Transactional;
 import com.romrom.common.dto.DailyCountProjection;
 import com.romrom.common.dto.GroupCountProjection;
 import com.romrom.item.entity.postgres.Item;
@@ -22,12 +23,22 @@ public interface ItemRepository extends JpaRepository<Item, UUID>, ItemRepositor
   List<Item> findByMemberMemberId(UUID memberId);
 
   @Modifying
-  @Query("update Item i set i.isDeleted = true where i.member.memberId = :memberId")
+  @Query("update Item i set i.isDeleted = true, i.deletedDate = local datetime where i.member.memberId = :memberId and i.isDeleted = false")
   void deleteByMemberMemberId(UUID memberId);
 
   @Modifying
-  @Query("update Item i set i.isDeleted = true where i.itemId = :itemId")
+  @Query("update Item i set i.isDeleted = true, i.deletedDate = local datetime where i.itemId = :itemId and i.isDeleted = false")
   void deleteByItemId(UUID itemId);
+
+  // 삭제 후 보관 기간이 지났는데 좌표가 남은 물품 수
+  @Query("select count(i) from Item i where i.isDeleted = true and i.deletedDate < :threshold and i.location is not null")
+  long countExpiredDeletedItemLocations(@Param("threshold") LocalDateTime threshold);
+
+  // 좌표만 비움 (물품 기록은 남김, 되돌릴 수 없음)
+  @Transactional
+  @Modifying
+  @Query("update Item i set i.location = null where i.isDeleted = true and i.deletedDate < :threshold and i.location is not null")
+  int clearExpiredDeletedItemLocations(@Param("threshold") LocalDateTime threshold);
 
   Page<Item> findAllByMemberAndIsDeletedFalse(Member member, Pageable pageable);
 
