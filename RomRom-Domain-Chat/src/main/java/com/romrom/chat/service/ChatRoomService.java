@@ -22,6 +22,7 @@ import com.romrom.member.service.MemberLocationVerificationService;
 import com.romrom.notification.event.TradeProgressNotificationEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.romrom.item.service.ItemReservationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
@@ -39,6 +40,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class ChatRoomService {
 
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
+  private final ItemReservationService itemReservationService;
   private final ChatRoomRepository chatRoomRepository;
   private final ChatMessageRepository chatMessageRepository;
   private final ChatWebSocketService chatWebSocketService;
@@ -66,6 +68,9 @@ public class ChatRoomService {
       log.warn("채팅방 생성 오류 : 본인 회원 ID와 상대방 회원 ID가 같습니다.");
       throw new CustomException(ErrorCode.CANNOT_CREATE_SELF_CHATROOM);
     }
+
+    // 확인 전 행 잠금 (동시 물품 삭제·교환 완료가 끝난 뒤 최신 상태로 판단, #927)
+    itemReservationService.lockTrade(request.getTradeRequestHistoryId());
 
     // 거래 요청 존재 확인
     TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository

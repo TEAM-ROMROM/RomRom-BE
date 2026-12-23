@@ -200,11 +200,14 @@ public class ItemService {
     // 1) 기존 아이템 조회 및 권한 체크
     Item item = findItemAndAuthorizeByRequest(request);
 
-    // 2) softDelete 처리 (관련 리소스는 유지)
+    // 2) 행 잠금 (거래 > 물품, 채팅 열기·교환 완료와 같은 순서)
+    itemReservationService.lockItemForRemoval(item);
+
+    // 3) softDelete 처리 (관련 리소스는 유지)
     item.setIsDeleted(true);
     itemRepository.save(item);
 
-    // 3) 진행 거래 취소 > 상대 물품 예약 해제 (관리자 삭제와 동일, 끝난 거래 이력은 유지, #927)
+    // 4) 진행 거래 취소 > 상대 물품 예약 해제 (관리자 삭제와 동일, 끝난 거래 이력은 유지, #927)
     tradeRequestHistoryRepository.cancelAllActiveByItemId(item.getItemId());
     itemReservationService.releaseReservationsWithoutActiveTrade();
   }

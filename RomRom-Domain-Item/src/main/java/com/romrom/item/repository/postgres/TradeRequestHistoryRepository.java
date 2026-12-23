@@ -40,6 +40,22 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
   @Query("SELECT trh FROM TradeRequestHistory trh WHERE trh.tradeRequestHistoryId = :historyId")
   Optional<TradeRequestHistory> findForStatusChange(@Param("historyId") UUID historyId);
 
+  // 이 거래의 두 물품이 걸린 거래 전체 행 잠금 (ID 순서 > 교착 방지, #927)
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select h from TradeRequestHistory h where "
+      + "h.takeItem.itemId in (select t.takeItem.itemId from TradeRequestHistory t where t.tradeRequestHistoryId = :historyId) "
+      + "or h.takeItem.itemId in (select t.giveItem.itemId from TradeRequestHistory t where t.tradeRequestHistoryId = :historyId) "
+      + "or h.giveItem.itemId in (select t.takeItem.itemId from TradeRequestHistory t where t.tradeRequestHistoryId = :historyId) "
+      + "or h.giveItem.itemId in (select t.giveItem.itemId from TradeRequestHistory t where t.tradeRequestHistoryId = :historyId) "
+      + "order by h.tradeRequestHistoryId")
+  List<TradeRequestHistory> findRelatedTradesForUpdate(@Param("historyId") UUID historyId);
+
+  // 물품 삭제 전: 이 물품이 걸린 거래 전체 행 잠금 (ID 순서, #927)
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select h from TradeRequestHistory h where h.takeItem.itemId = :itemId or h.giveItem.itemId = :itemId "
+      + "order by h.tradeRequestHistoryId")
+  List<TradeRequestHistory> findAllByItemIdForUpdate(@Param("itemId") UUID itemId);
+
   Optional<TradeRequestHistory> findByTakeItemAndGiveItem(Item takeItem, Item giveItem);
 
   // 요청받은 내역 조회 (차단 필터링, 거절 건 제외)

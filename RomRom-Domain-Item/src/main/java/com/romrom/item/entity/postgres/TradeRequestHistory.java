@@ -1,14 +1,12 @@
 package com.romrom.item.entity.postgres;
 
-import com.romrom.common.exception.CustomException;
-import com.romrom.common.exception.ErrorCode;
-import java.util.List;
-import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.romrom.common.constant.ItemStatus;
 import com.romrom.common.constant.ItemTradeOption;
 import com.romrom.common.constant.TradeStatus;
 import com.romrom.common.entity.postgres.BasePostgresEntity;
+import com.romrom.common.exception.CustomException;
+import com.romrom.common.exception.ErrorCode;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
@@ -28,6 +26,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.experimental.SuperBuilder;
+import lombok.extern.slf4j.Slf4j;
 
 @Entity
 @Getter

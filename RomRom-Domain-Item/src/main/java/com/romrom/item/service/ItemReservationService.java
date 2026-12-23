@@ -1,8 +1,12 @@
 package com.romrom.item.service;
 
+import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.TradeRequestHistory;
 import com.romrom.item.repository.postgres.ItemRepository;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +26,9 @@ public class ItemReservationService {
   private final ItemRepository itemRepository;
   private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
 
+  @PersistenceContext
+  private EntityManager entityManager;
+
   /**
    * 진행 중 거래(채팅중·교환완료요청중)가 남지 않은 물품의 예약 해제
    */
@@ -35,11 +42,23 @@ public class ItemReservationService {
   }
 
   /**
-   * 거래 상태 변경 전 두 물품 행 잠금 (물품을 읽기 전에 호출해야 최신 상태가 올라옴)
+   * 거래 상태 변경 전 행 잠금: 관련 거래 > 두 물품 (모든 경로가 이 순서, #927)
+   * 잠금 전에 읽혀 있던 거래는 최신 상태로 다시 읽음
    */
   @Transactional
-  public void lockTradeItems(UUID tradeRequestHistoryId) {
+  public void lockTrade(UUID tradeRequestHistoryId) {
+    tradeRequestHistoryRepository.findRelatedTradesForUpdate(tradeRequestHistoryId);
     itemRepository.findTradeItemsForUpdate(tradeRequestHistoryId);
+    tradeRequestHistoryRepository.findById(tradeRequestHistoryId).ifPresent(entityManager::refresh);
+  }
+
+  /**
+   * 물품 삭제 전 행 잠금: 관련 거래 > 물품, 물품은 최신 상태로 다시 읽음 (동시 교환 완료 덮어쓰기 방지)
+   */
+  @Transactional
+  public void lockItemForRemoval(Item item) {
+    tradeRequestHistoryRepository.findAllByItemIdForUpdate(item.getItemId());
+    entityManager.refresh(item, LockModeType.PESSIMISTIC_WRITE);
   }
 
   /**
