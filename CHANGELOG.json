@@ -1,11 +1,30 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-23T01:02:35Z",
-    "currentVersion": "1.6.154",
+    "lastUpdated": "2026-12-23T22:28:35Z",
+    "currentVersion": "1.6.155",
     "projectType": "spring",
-    "totalReleases": 131
+    "totalReleases": 132
   },
   "releases": [
+    {
+      "version": "1.6.155",
+      "project_type": "spring",
+      "date": "2026-12-23",
+      "pr_number": 929,
+      "raw_summary": "## Summary by CodeRabbit\n\n* **버그 수정**\n  * 상대가 삭제했거나 이미 교환이 끝난 물품의 요청으로는 새 채팅을 열거나 교환을 완료할 수 없습니다.\n  * 받은 요청 목록에 삭제되거나 교환이 끝난 물품의 요청이 나타나지 않습니다.\n  * 물품을 삭제하면 진행 중이던 거래 요청이 함께 취소됩니다.\n  * 두 사람이 동시에 교환 완료를 확인해도 한 물품이 두 번 교환되지 않습니다.",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "상대가 삭제했거나 이미 교환이 끝난 물품의 요청으로는 새 채팅을 열거나 교환을 완료할 수 없습니다.",
+            "받은 요청 목록에 삭제되거나 교환이 끝난 물품의 요청이 나타나지 않습니다.",
+            "물품을 삭제하면 진행 중이던 거래 요청이 함께 취소됩니다.",
+            "두 사람이 동시에 교환 완료를 확인해도 한 물품이 두 번 교환되지 않습니다."
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.154",
       "project_type": "spring",
