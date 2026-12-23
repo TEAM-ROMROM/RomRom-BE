@@ -90,6 +90,18 @@ public class MemberController implements MemberControllerDocs, MemberWithdrawalC
     return ResponseEntity.status(HttpStatus.CREATED).build();
   }
 
+  /**
+   * 저장한 동네 위치 삭제 API
+   */
+  @Override
+  @PostMapping(value = "/delete/location")
+  @LogMonitor
+  public ResponseEntity<Void> deleteMemberLocation(
+      @AuthenticationPrincipal CustomUserDetails customUserDetails) {
+    memberLocationService.deleteMemberLocation(customUserDetails.getMember());
+    return ResponseEntity.ok().build();
+  }
+
   @Override
   @PostMapping(value = "/get")
   @LogMonitor

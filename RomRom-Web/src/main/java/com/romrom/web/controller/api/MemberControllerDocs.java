@@ -102,6 +102,23 @@ public interface MemberControllerDocs {
       @ModelAttribute MemberRequest request);
 
   @ApiChangeLogs({
+      @ApiChangeLog(date = "2026.12.23", author = Author.SUHSAECHAN, issueNumber = 924, description = "저장한 동네 위치 삭제 API 추가")
+  })
+  @Operation(
+      summary = "저장한 동네 위치 삭제",
+      description = """
+          ## 인증(JWT): **필요**
+
+          ## 동작
+          - 저장된 동네 위치를 지우고 `isMemberLocationSaved` 를 false 로 바꿉니다
+          - 저장된 위치가 없어도 200
+          - 위치 이용 확인자료(좌표 없음)는 6개월 보관 후 자동 삭제
+          """
+  )
+  ResponseEntity<Void> deleteMemberLocation(
+      @AuthenticationPrincipal CustomUserDetails customUserDetails);
+
+  @ApiChangeLogs({
       @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 858, description = "memberLocation 동네 인증 필드 추가 - isLocationVerified, locationVerifiedAt, locationVerificationMethod"),
       @ApiChangeLog(date = "2025.11.28", author = Author.BAEKJIHOON, issueNumber = 411, description = "totalLikeCount 반환값 추가"),
       @ApiChangeLog(date = "2025.09.18", author = Author.BAEKJIHOON, issueNumber = 336, description = "반환값 구조 개선"),

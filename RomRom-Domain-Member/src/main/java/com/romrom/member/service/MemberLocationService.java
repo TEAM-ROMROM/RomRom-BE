@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.geolatte.geom.G2D;
 import org.geolatte.geom.Point;
 import org.geolatte.geom.crs.CoordinateReferenceSystems;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -56,6 +57,17 @@ public class MemberLocationService {
       memberLocationRepository.save(memberLocation);
     }
     locationUsageRecordService.recordCollection(member.getMemberId(), LocationUsageSource.MEMBER_LOCATION);
+  }
+
+  /**
+   * 저장한 동네 위치 삭제: 위치 행 삭제 > 저장 여부 해제 (다음에 동네 인증 다시), 이용 확인자료는 6개월 보관
+   */
+  @Transactional
+  public void deleteMemberLocation(Member member) {
+    memberLocationRepository.findByMemberMemberId(member.getMemberId())
+        .ifPresent(memberLocationRepository::delete);
+    member.setIsMemberLocationSaved(false);
+    memberRepository.save(member);
   }
 
   /**

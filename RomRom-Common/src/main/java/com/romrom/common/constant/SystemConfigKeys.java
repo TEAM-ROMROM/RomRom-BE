@@ -100,4 +100,10 @@ public final class SystemConfigKeys {
   public static final String RETENTION_AI_USAGE_DAYS = "retention.ai-usage.days";
   public static final String RETENTION_ADMIN_AUDIT_ENABLED = "retention.admin-audit.enabled";
   public static final String RETENTION_ADMIN_AUDIT_DAYS = "retention.admin-audit.days";
+  // 채팅으로 보낸 위치·약속 장소: 좌표와 장소명만 비움 (#924)
+  public static final String RETENTION_CHAT_LOCATION_ENABLED = "retention.chat-location.enabled";
+  public static final String RETENTION_CHAT_LOCATION_DAYS = "retention.chat-location.days";
+  // 삭제한 물품의 거래 희망 장소 좌표 (#924)
+  public static final String RETENTION_DELETED_ITEM_LOCATION_ENABLED = "retention.deleted-item-location.enabled";
+  public static final String RETENTION_DELETED_ITEM_LOCATION_DAYS = "retention.deleted-item-location.days";
 }
