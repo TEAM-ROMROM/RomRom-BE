@@ -12,6 +12,7 @@ import com.romrom.item.repository.postgres.HiddenItemRepository;
 import com.romrom.item.repository.postgres.ItemImageRepository;
 import com.romrom.item.repository.postgres.ItemRepository;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
+import com.romrom.item.service.ItemReservationService;
 import com.romrom.item.service.ItemService;
 import com.romrom.notification.event.ItemDeletedByAdminEvent;
 import java.util.List;
@@ -40,6 +41,7 @@ public class AdminItemDeletionService {
   private final HiddenItemRepository hiddenItemRepository;
   private final EmbeddingService embeddingService;
   private final ItemService itemService;
+  private final ItemReservationService itemReservationService;
   private final ApplicationEventPublisher eventPublisher;
 
   /**
@@ -57,6 +59,9 @@ public class AdminItemDeletionService {
       log.warn("이미 삭제된 물품에 대한 관리자 삭제 요청 무시: itemId={}", itemId);
       return;
     }
+
+    // 행 잠금 (거래 > 물품, 채팅 열기·교환 완료와 같은 순서, #927)
+    itemReservationService.lockItemForRemoval(item);
 
     // 1. 알림 대상 회원 수집 (상태 변경 전에 먼저 조회)
     List<TradeRequestHistory> relatedTradeHistories =

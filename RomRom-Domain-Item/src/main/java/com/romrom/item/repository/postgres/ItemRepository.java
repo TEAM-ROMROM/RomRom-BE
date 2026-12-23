@@ -89,6 +89,14 @@ public interface ItemRepository extends JpaRepository<Item, UUID>, ItemRepositor
 
   Optional<Item> findByItemIdAndIsDeletedFalse(UUID itemId);
 
+  // 거래 두 물품 행 잠금 (ID 순서 > 교착 방지, 같은 물품의 동시 교환 완료 직렬화, #927)
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select i from Item i where i.itemId in "
+      + "(select h.takeItem.itemId from TradeRequestHistory h where h.tradeRequestHistoryId = :historyId) "
+      + "or i.itemId in (select h.giveItem.itemId from TradeRequestHistory h where h.tradeRequestHistoryId = :historyId) "
+      + "order by i.itemId")
+  List<Item> findTradeItemsForUpdate(@Param("historyId") UUID historyId);
+
   // 롬업 활성화용 행 잠금 조회 (같은 물품 동시 활성화 직렬화, #819)
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select i from Item i where i.itemId = :itemId and i.isDeleted = false")
