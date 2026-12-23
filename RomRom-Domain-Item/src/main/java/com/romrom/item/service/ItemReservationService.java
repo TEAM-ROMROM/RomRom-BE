@@ -35,6 +35,14 @@ public class ItemReservationService {
   }
 
   /**
+   * 거래 상태 변경 전 두 물품 행 잠금 (물품을 읽기 전에 호출해야 최신 상태가 올라옴)
+   */
+  @Transactional
+  public void lockTradeItems(UUID tradeRequestHistoryId) {
+    itemRepository.findTradeItemsForUpdate(tradeRequestHistoryId);
+  }
+
+  /**
    * 교환 완료 후 정리: 두 물품의 남은 대기 요청 CANCELED > 예약 해제
    * 알림은 기존 알림 타입 중 맞는 것이 없어 보내지 않음
    */

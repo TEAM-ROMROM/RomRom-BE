@@ -49,6 +49,8 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       "JOIN FETCH trh.giveItem gi " +
       "WHERE trh.takeItem = :takeItem " +
       "AND trh.takeItem.itemStatus = com.romrom.common.constant.ItemStatus.AVAILABLE " +
+      "AND gi.isDeleted = false " +
+      "AND gi.itemStatus = com.romrom.common.constant.ItemStatus.AVAILABLE " +
       "AND trh.tradeStatus <> com.romrom.common.constant.TradeStatus.CANCELED " +
       "AND trh.tradeStatus <> com.romrom.common.constant.TradeStatus.REJECTED " +
       "AND NOT EXISTS (" +
@@ -65,6 +67,8 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       "JOIN FETCH trh.giveItem gi " +
       "WHERE trh.takeItem = :takeItem " +
       "AND trh.takeItem.itemStatus = com.romrom.common.constant.ItemStatus.AVAILABLE " +
+      "AND gi.isDeleted = false " +
+      "AND gi.itemStatus = com.romrom.common.constant.ItemStatus.AVAILABLE " +
       "AND trh.tradeStatus <> com.romrom.common.constant.TradeStatus.CANCELED " +
       "AND trh.tradeStatus <> com.romrom.common.constant.TradeStatus.REJECTED " +
       "AND NOT EXISTS (" +
@@ -125,9 +129,9 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
   /**
    * FK 위반 방지용: 특정 물품과 관련된 활성 거래 요청을 일괄 CANCELED 처리
    * - TRADED(거래 완료)·REJECTED(거절) 상태는 보존, 이미 CANCELED인 것도 제외
-   * - 관리자 물품 삭제 시 chat_room FK 제약조건 위반 방지에 사용
+   * - 물품 삭제(사용자·관리자) 시 사용
    */
-  @Modifying
+  @Modifying(flushAutomatically = true)
   @Query("UPDATE TradeRequestHistory t SET t.tradeStatus = com.romrom.common.constant.TradeStatus.CANCELED " +
       "WHERE (t.giveItem.itemId = :itemId OR t.takeItem.itemId = :itemId) " +
       "AND t.tradeStatus <> com.romrom.common.constant.TradeStatus.CANCELED " +
@@ -140,15 +144,6 @@ public interface TradeRequestHistoryRepository extends JpaRepository<TradeReques
       "JOIN FETCH t.giveItem gi " +
       "WHERE t.tradeRequestHistoryId = :tradeRequestHistoryId")
   Optional<TradeRequestHistory> findByTradeRequestHistoryIdWithItems(UUID tradeRequestHistoryId);
-
-  /**
-   * 해당 물품이 다른 거래에서 교환 완료됐는지 (#898)
-   */
-  @Query("SELECT COUNT(t) > 0 FROM TradeRequestHistory t " +
-      "WHERE (t.giveItem.itemId = :itemId OR t.takeItem.itemId = :itemId) " +
-      "AND t.tradeStatus = com.romrom.common.constant.TradeStatus.TRADED " +
-      "AND t.tradeRequestHistoryId <> :excludedHistoryId")
-  boolean existsOtherTradedByItemId(@Param("itemId") UUID itemId, @Param("excludedHistoryId") UUID excludedHistoryId);
 
   long countByTradeStatusIn(Collection<TradeStatus> statuses);
 

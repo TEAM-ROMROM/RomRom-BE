@@ -1,5 +1,9 @@
 package com.romrom.item.entity.postgres;
 
+import com.romrom.common.exception.CustomException;
+import com.romrom.common.exception.ErrorCode;
+import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.romrom.common.constant.ItemStatus;
 import com.romrom.common.constant.ItemTradeOption;
@@ -34,6 +38,7 @@ import lombok.experimental.SuperBuilder;
 @ToString(callSuper = true)
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 // TODO : 성능 고려한 복합인덱스 설정 (tradeStatus, takeItem_itemId, giveItem_itemId) -> existsTradeRequestBetweenItems 성능 개선
+@Slf4j
 public class TradeRequestHistory extends BasePostgresEntity {
 
   @Id
@@ -75,6 +80,17 @@ public class TradeRequestHistory extends BasePostgresEntity {
     this.tradeStatus = TradeStatus.CHATTING;
     this.takeItem.reserve();
     this.giveItem.reserve();
+  }
+
+  // 두 물품 중 삭제·교환 완료가 있으면 거부 (다시 내놓은 물품은 AVAILABLE 이라 허용, #927)
+  public void verifyItemsAvailableForTrade() {
+    for (Item item : List.of(takeItem, giveItem)) {
+      if (item.isUnavailableForTrade()) {
+        log.warn("[trade] rejected : item unavailable, tradeRequestHistoryId={}, itemId={}, isDeleted={}, itemStatus={}",
+            tradeRequestHistoryId, item.getItemId(), item.getIsDeleted(), item.getItemStatus());
+        throw new CustomException(Boolean.TRUE.equals(item.getIsDeleted()) ? ErrorCode.DELETED_ITEM : ErrorCode.TRADE_ALREADY_PROCESSED);
+      }
+    }
   }
 
   // 받은 사람 최초 확인 1회만 기록

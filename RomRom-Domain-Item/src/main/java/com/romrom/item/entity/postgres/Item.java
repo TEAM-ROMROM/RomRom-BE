@@ -212,6 +212,11 @@ public class Item extends BasePostgresEntity {
     }
   }
 
+  // 거래 진행 불가: 삭제 또는 교환 완료 (#927)
+  public boolean isUnavailableForTrade() {
+    return Boolean.TRUE.equals(isDeleted) || itemStatus == ItemStatus.EXCHANGED;
+  }
+
   public void releaseReservation() {
     this.reservedAt = null;
   }

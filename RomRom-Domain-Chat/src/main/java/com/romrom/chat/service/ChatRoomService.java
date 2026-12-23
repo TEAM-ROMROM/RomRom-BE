@@ -108,6 +108,9 @@ public class ChatRoomService {
       throw new CustomException(ErrorCode.TRADE_REQUEST_NOT_PENDING);
     }
 
+    // 삭제·교환 완료 물품이면 새 방 생성 거부 (#927)
+    tradeRequestHistory.verifyItemsAvailableForTrade();
+
     // 검증 로직 이후 생성
     log.debug("채팅방 생성 : 새로운 1:1 채팅방을 생성합니다.");
     tradeRequestHistory.startChatting();    // 거래요청을 채팅중 상태로 변경

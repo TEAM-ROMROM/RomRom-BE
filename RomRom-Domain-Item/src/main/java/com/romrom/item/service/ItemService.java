@@ -22,6 +22,7 @@ import com.romrom.item.event.ItemRegisteredEvent;
 import com.romrom.item.repository.mongo.LikeHistoryRepository;
 import com.romrom.item.repository.postgres.HiddenItemRepository;
 import com.romrom.item.repository.postgres.ItemRepository;
+import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
 import com.romrom.member.entity.Member;
 import com.romrom.member.entity.mongo.LocationUsageSource;
 import com.romrom.member.repository.MemberRepository;
@@ -57,6 +58,8 @@ public class ItemService {
   private String domain;
 
   private final ItemRepository itemRepository;
+  private final TradeRequestHistoryRepository tradeRequestHistoryRepository;
+  private final ItemReservationService itemReservationService;
   private final LikeHistoryRepository likeHistoryRepository;
   private final UserInteractionService userInteractionService;
   private final EmbeddingService embeddingService;
@@ -200,6 +203,10 @@ public class ItemService {
     // 2) softDelete 처리 (관련 리소스는 유지)
     item.setIsDeleted(true);
     itemRepository.save(item);
+
+    // 3) 진행 거래 취소 > 상대 물품 예약 해제 (관리자 삭제와 동일, 끝난 거래 이력은 유지, #927)
+    tradeRequestHistoryRepository.cancelAllActiveByItemId(item.getItemId());
+    itemReservationService.releaseReservationsWithoutActiveTrade();
   }
 
   /**
