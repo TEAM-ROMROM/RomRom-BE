@@ -6,7 +6,7 @@ plugins {
 
 allprojects {
     group = 'com.romrom'
-    version = '1.6.153'
+    version = '1.6.154'
     
     repositories {
         mavenCentral()
