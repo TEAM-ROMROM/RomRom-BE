@@ -1,0 +1,8 @@
+# no-error-log-before-4xx freeze list: lines can only be removed, never added
+# Remove a file from this list once it is fixed (the rule test flags leftover lines)
+RomRom-Application/src/main/java/com/romrom/application/service/AdminReviewService.java
+RomRom-Common/src/main/java/com/romrom/common/util/SignatureUtil.java
+RomRom-Domain-Auth/src/main/java/com/romrom/auth/service/KakaoAuthService.java
+RomRom-Domain-Chat/src/main/java/com/romrom/chat/service/ChatTradeCompletionService.java
+RomRom-Domain-Chat/src/main/java/com/romrom/chat/stomp/interceptor/CustomChannelInterceptor.java
+RomRom-Web/src/main/java/com/romrom/web/controller/api/ChatWebSocketController.java

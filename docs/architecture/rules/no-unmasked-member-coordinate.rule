@@ -1,0 +1,4 @@
+description=좌표를 내보내는 회원 엔티티는 CoarseCoordinateSerializer 적용 (#897)
+paths=RomRom-Domain-Member/src/main/java/com/romrom/member/entity/
+extensions=.java
+pattern=\A(?![\s\S]*@JsonSerialize\(using = CoarseCoordinateSerializer)[\s\S]*(?:Double\s+(?:latitude|longitude)\b|get(?:Latitude|Longitude)\s*\()
