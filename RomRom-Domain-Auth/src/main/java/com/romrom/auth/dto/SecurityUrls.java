@@ -59,8 +59,8 @@ public class SecurityUrls {
   );
 
   /**
-   * HMAC + Timestamp 서명 검증이 필요한 오픈 API URL 패턴 목록
-   * JWT 인증은 스킵하고, @SecuredApi AOP에서 HMAC 서명 검증을 수행
+   * JWT 인증을 건너뛰는 앱·CI API
+   * 버전 조회는 공개(읽기 전용), 버전 갱신은 @SecuredApi AOP에서 CI 키 서명 검증
    */
   public static final List<String> SECURED_API_URLS = Arrays.asList(
     "/api/app/version/check",   // 앱 버전 체크

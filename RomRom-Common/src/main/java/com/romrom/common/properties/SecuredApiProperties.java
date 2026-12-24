@@ -13,9 +13,19 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class SecuredApiProperties {
 
   /**
-   * HMAC 서명용 Secret Key
+   * 디버그 로그 WebSocket 서명 키
    */
   private String secretKey;
+
+  /**
+   * @SecuredApi(변경 API) 서명 키: CI 전용. 미설정 > 전부 거부
+   */
+  private String ciSecretKey;
+
+  /**
+   * /ws/debug-logs 사용 여부 (기본 끔, 관리자는 /ws/admin-logs 사용)
+   */
+  private boolean debugLogStreamEnabled = false;
 
   /**
    * 타임스탬프 만료 시간 (밀리초, 기본값: 5분)

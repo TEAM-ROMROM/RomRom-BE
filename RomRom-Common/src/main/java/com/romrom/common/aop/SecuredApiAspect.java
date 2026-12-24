@@ -17,7 +17,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * @SecuredApi 어노테이션이 적용된 API에 대해 HMAC + Timestamp 서명 검증을 수행하는 AOP Aspect
+ * @SecuredApi 어노테이션이 적용된 API에 대해 HMAC + Timestamp 서명 검증을 수행하는 AOP Aspect (CI 전용 키)
  */
 @Aspect
 @Component
@@ -60,8 +60,13 @@ public class SecuredApiAspect {
       throw new CustomException(ErrorCode.EXPIRED_SIGNATURE_TIMESTAMP);
     }
 
-    // HMAC 서명 검증
-    if (!SignatureUtil.verifySignature(timestamp, securedApiProperties.getSecretKey(), signature)) {
+    // HMAC 서명 검증 (CI 전용 키, 미설정 > 거부)
+    String ciSecretKey = securedApiProperties.getCiSecretKey();
+    if (ciSecretKey == null || ciSecretKey.isBlank()) {
+      log.warn("SecuredApi CI 키 미설정 - URI: {}", request.getRequestURI());
+      throw new CustomException(ErrorCode.INVALID_SIGNATURE);
+    }
+    if (!SignatureUtil.verifySignature(timestamp, ciSecretKey, signature)) {
       log.warn("SecuredApi 서명 불일치 - URI: {}", request.getRequestURI());
       throw new CustomException(ErrorCode.INVALID_SIGNATURE);
     }

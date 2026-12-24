@@ -301,6 +301,10 @@ public enum ErrorCode {
   EXPIRED_SIGNATURE_TIMESTAMP(HttpStatus.UNAUTHORIZED, "요청 타임스탬프가 만료되었습니다."),
   INVALID_SIGNATURE(HttpStatus.UNAUTHORIZED, "유효하지 않은 서명입니다."),
 
+  // 서버 대행 외부 API (#933)
+  APPLE_TOKEN_REVOKE_FAILED(HttpStatus.BAD_GATEWAY, "Apple 계정 연결 해제에 실패했습니다."),
+  NAVER_MAP_API_ERROR(HttpStatus.BAD_GATEWAY, "지도 정보를 가져오지 못했습니다."),
+
   // UGC
   PROHIBITED_CONTENT(HttpStatus.BAD_REQUEST, "부적절한 표현이 포함되어 있습니다."),
 

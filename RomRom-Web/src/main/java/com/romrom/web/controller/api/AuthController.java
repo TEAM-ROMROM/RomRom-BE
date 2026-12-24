@@ -1,11 +1,13 @@
 package com.romrom.web.controller.api;
 
+import com.romrom.auth.dto.AppleRevokeRequest;
 import com.romrom.auth.dto.AuthRequest;
 import com.romrom.auth.dto.AuthResponse;
 import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.auth.dto.KakaoFirebaseTokenRequest;
 import com.romrom.auth.dto.KakaoFirebaseTokenResponse;
 import com.romrom.auth.dto.LoginRequest;
+import com.romrom.auth.service.AppleTokenRevocationService;
 import com.romrom.auth.service.AuthService;
 import com.romrom.auth.service.KakaoAuthService;
 import com.romrom.notification.service.FcmTokenService;
@@ -33,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController implements AuthControllerDocs {
   private final AuthService authService;
   private final KakaoAuthService kakaoAuthService;
+  private final AppleTokenRevocationService appleTokenRevocationService;
   private final FcmTokenService fcmTokenService;
 
   @Override
@@ -73,5 +76,12 @@ public class AuthController implements AuthControllerDocs {
   public ResponseEntity<KakaoFirebaseTokenResponse> issueKakaoFirebaseToken(
       @RequestBody KakaoFirebaseTokenRequest request) {
     return ResponseEntity.ok(kakaoAuthService.issueFirebaseCustomToken(request));
+  }
+
+  @Override
+  @PostMapping(value = "/apple/revoke", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  public ResponseEntity<Void> revokeAppleToken(@ModelAttribute AppleRevokeRequest request) {
+    appleTokenRevocationService.revoke(request.getAuthorizationCode());
+    return ResponseEntity.ok().build();
   }
 }
