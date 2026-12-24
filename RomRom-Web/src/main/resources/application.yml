@@ -76,6 +76,21 @@ spring:
 withdrawal-block:
   hmac-key: ${WITHDRAWAL_BLOCK_HMAC_KEY:}
 
+# 서버 전용 값: 환경 변수로 주입 (배포 워크플로우 > GitHub Secret), 미설정 > 해당 기능만 거부
+secured-api:
+  ci-secret-key: ${SECURED_API_CI_KEY:}
+# 애플 연결 끊기 (Sign in with Apple 키)
+apple:
+  sign-in:
+    team-id: ${APPLE_SIGN_IN_TEAM_ID:}
+    client-id: ${APPLE_SIGN_IN_CLIENT_ID:}
+    key-id: ${APPLE_SIGN_IN_KEY_ID:}
+    private-key: ${APPLE_SIGN_IN_PRIVATE_KEY:}
+# 네이버 지도 REST (역지오코딩·정적 지도)
+naver-map:
+  client-id: ${NAVER_MAP_CLIENT_ID:}
+  client-secret: ${NAVER_MAP_CLIENT_SECRET:}
+
 # 카카오 앱 ID (비밀값 아님, 환경 변수 KAKAO_APP_ID 로 덮어씀, prod 는 숫자 필수)
 kakao:
   app-id: ${KAKAO_APP_ID:1198813}

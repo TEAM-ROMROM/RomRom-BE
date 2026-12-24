@@ -29,7 +29,6 @@ public class AppConfigController implements AppConfigControllerDocs {
 
   @Override
   @PostMapping("/version/check")
-  @SecuredApi
   @LogMonitor
   public ResponseEntity<SystemResponse> checkVersion() {
     return ResponseEntity.ok(appConfigService.checkVersion());

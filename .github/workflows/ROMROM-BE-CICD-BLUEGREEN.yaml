@@ -176,6 +176,13 @@ jobs:
               -e "ERROR_ALERT_ENABLED=${{ secrets.ERROR_ALERT_DISCORD_WEBHOOK_URL != '' }}" \
               -e "ERROR_ALERT_DISCORD_WEBHOOK_URL=${{ secrets.ERROR_ALERT_DISCORD_WEBHOOK_URL }}" \
               -e "WITHDRAWAL_BLOCK_HMAC_KEY=${{ secrets.WITHDRAWAL_BLOCK_HMAC_KEY }}" \
+              -e "SECURED_API_CI_KEY=${{ secrets.SECURED_API_CI_KEY }}" \
+              -e "APPLE_SIGN_IN_TEAM_ID=${{ secrets.APPLE_SIGN_IN_TEAM_ID }}" \
+              -e "APPLE_SIGN_IN_CLIENT_ID=${{ secrets.APPLE_SIGN_IN_CLIENT_ID }}" \
+              -e "APPLE_SIGN_IN_KEY_ID=${{ secrets.APPLE_SIGN_IN_KEY_ID }}" \
+              -e "APPLE_SIGN_IN_PRIVATE_KEY=${{ secrets.APPLE_SIGN_IN_PRIVATE_KEY }}" \
+              -e "NAVER_MAP_CLIENT_ID=${{ secrets.NAVER_MAP_CLIENT_ID }}" \
+              -e "NAVER_MAP_CLIENT_SECRET=${{ secrets.NAVER_MAP_CLIENT_SECRET }}" \
               -v /etc/localtime:/etc/localtime:ro \
               -v "${MOUNT_DIR}":/app \
               -v "${MOUNT_DIR}/logs":/mnt/romrom/logs \

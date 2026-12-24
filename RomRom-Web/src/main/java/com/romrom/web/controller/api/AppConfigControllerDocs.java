@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 public interface AppConfigControllerDocs {
 
   @ApiChangeLogs({
+      @ApiChangeLog(date = "2026.12.24", author = Author.SUHSAECHAN, issueNumber = 933, description = "서명 없이 조회 (옛 앱이 보내는 서명 헤더는 무시)"),
       @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 858, description = "플랫폼별 최신 버전 필드 추가 - latestVersionIos, latestVersionAndroid (미설정 시 latestVersion)"),
       @ApiChangeLog(date = "2026.05.02", author = Author.SUHSAECHAN, issueNumber = 673, description = "점검 모드 필드 추가 - maintenanceEnabled, maintenanceMessage, maintenanceEndTime 반환"),
       @ApiChangeLog(date = "2026.03.12", author = Author.BAEKJIHOON, issueNumber = 566, description = "앱 버전 체크 API 구현 - SystemConfig 버전 설정값 조회 반환"),
@@ -46,13 +47,14 @@ public interface AppConfigControllerDocs {
   ResponseEntity<SystemResponse> checkVersion();
 
   @ApiChangeLogs({
+      @ApiChangeLog(date = "2026.12.24", author = Author.SUHSAECHAN, issueNumber = 933, description = "서명 키를 CI 전용 키로 분리"),
       @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 858, description = "platform 파라미터 추가 - 플랫폼별 최신 버전 갱신, 공통 최신 버전은 두 플랫폼 중 낮은 버전"),
       @ApiChangeLog(date = "2026.03.17", author = Author.SUHSAECHAN, issueNumber = 584, description = "앱 최신 버전 업데이트 API 구현 - CI/CD 워크플로우에서 호출"),
   })
   @Operation(
       summary = "앱 최신 버전 업데이트 (CI/CD용)",
       description = """
-      ## 인증: **@SecuredApi** (HMAC + Timestamp)
+      ## 인증: **@SecuredApi** (HMAC + Timestamp, CI 전용 키)
 
       ## 요청 파라미터 (multipart/form-data)
       - **`version`** (String, 필수): 업데이트할 최신 버전 (예: 1.9.71)

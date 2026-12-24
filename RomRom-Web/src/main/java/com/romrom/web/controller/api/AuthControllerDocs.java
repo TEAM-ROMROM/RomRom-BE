@@ -1,5 +1,6 @@
 package com.romrom.web.controller.api;
 
+import com.romrom.auth.dto.AppleRevokeRequest;
 import com.romrom.auth.dto.AuthRequest;
 import com.romrom.auth.dto.AuthResponse;
 import com.romrom.auth.dto.CustomUserDetails;
@@ -168,4 +169,27 @@ public interface AuthControllerDocs {
       """
   )
   ResponseEntity<KakaoFirebaseTokenResponse> issueKakaoFirebaseToken(KakaoFirebaseTokenRequest request);
+
+  @ApiChangeLogs({
+      @ApiChangeLog(date = "2026.12.24", author = Author.SUHSAECHAN, issueNumber = 933, description = "Apple 계정 연결 해제를 서버가 처리"),
+  })
+  @Operation(
+      summary = "Apple 계정 연결 해제",
+      description = """
+      ## 인증(JWT): **필요**
+
+      ## 요청 파라미터 (multipart/form-data)
+      - **`authorizationCode`** (String, 필수): 재인증으로 받은 Apple authorization code
+
+      ## 동작 설명
+      - 서버가 code > refresh token 교환 > 토큰 취소 (탈퇴 직전에 호출)
+      - 회원당 분당 10회 제한
+
+      ## 에러코드
+      - INVALID_REQUEST (400): authorizationCode 누락
+      - APPLE_TOKEN_REVOKE_FAILED (502): Apple 호출 실패·서버 설정 누락
+      - TOO_MANY_REQUESTS (429): 호출 제한 초과
+      """
+  )
+  ResponseEntity<Void> revokeAppleToken(AppleRevokeRequest request);
 }

@@ -23,7 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * 호출 횟수 제한 필터: 규칙 5개(로그인 3종, 토큰 재발급, AI 가격 예측), 초과 시 429
+ * 호출 횟수 제한 필터: 규칙 8개(로그인 3종, 토큰 재발급, AI 가격 예측, 애플 연결 끊기, 지도 2종), 초과 시 429
  * 인증 필터 뒤에 둠 > 회원 기준 규칙에서 로그인 회원을 읽기 위함
  */
 @Slf4j
@@ -36,12 +36,16 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
 
   // 통신사 NAT로 여러 사용자가 IP를 공유할 수 있어 IP 기준 상한은 넉넉하게 설정
   private static final List<RateLimitRule> RATE_LIMIT_RULES = List.of(
-      new RateLimitRule("member-login", "/api/auth/login", 30, RateLimitSubject.CLIENT_IP),
-      new RateLimitRule("token-reissue", "/api/auth/reissue", 60, RateLimitSubject.CLIENT_IP),
-      new RateLimitRule("kakao-firebase-token", "/api/auth/kakao/firebase-token", 30, RateLimitSubject.CLIENT_IP),
-      new RateLimitRule("admin-login", "/api/admin/login", 10, RateLimitSubject.CLIENT_IP),
+      new RateLimitRule(HttpMethod.POST, "member-login", "/api/auth/login", 30, RateLimitSubject.CLIENT_IP),
+      new RateLimitRule(HttpMethod.POST, "token-reissue", "/api/auth/reissue", 60, RateLimitSubject.CLIENT_IP),
+      new RateLimitRule(HttpMethod.POST, "kakao-firebase-token", "/api/auth/kakao/firebase-token", 30, RateLimitSubject.CLIENT_IP),
+      new RateLimitRule(HttpMethod.POST, "admin-login", "/api/admin/login", 10, RateLimitSubject.CLIENT_IP),
       // 호출마다 AI 비용 발생
-      new RateLimitRule("item-price-predict", "/api/item/price/predict", 20, RateLimitSubject.MEMBER)
+      new RateLimitRule(HttpMethod.POST, "item-price-predict", "/api/item/price/predict", 20, RateLimitSubject.MEMBER),
+      // 서버가 대신 부르는 외부 API (과금·남용 방지)
+      new RateLimitRule(HttpMethod.POST, "apple-revoke", "/api/auth/apple/revoke", 10, RateLimitSubject.MEMBER),
+      new RateLimitRule(HttpMethod.GET, "map-reverse-geocode", "/api/map/reverse-geocode", 120, RateLimitSubject.MEMBER),
+      new RateLimitRule(HttpMethod.GET, "map-static", "/api/map/static", 120, RateLimitSubject.MEMBER)
   );
 
   private final RequestRateLimitService requestRateLimitService;
@@ -71,11 +75,9 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
   }
 
   private Optional<RateLimitRule> findMatchingRule(HttpServletRequest request) {
-    if (!HttpMethod.POST.matches(request.getMethod())) {
-      return Optional.empty();
-    }
     return RATE_LIMIT_RULES.stream()
-        .filter(rateLimitRule -> rateLimitRule.requestPath().equals(request.getRequestURI()))
+        .filter(rateLimitRule -> rateLimitRule.httpMethod().matches(request.getMethod())
+            && rateLimitRule.requestPath().equals(request.getRequestURI()))
         .findFirst();
   }
 
@@ -99,6 +101,6 @@ public class RequestRateLimitFilter extends OncePerRequestFilter {
     MEMBER
   }
 
-  private record RateLimitRule(String ruleName, String requestPath, int maximumRequestsPerMinute, RateLimitSubject subject) {
+  private record RateLimitRule(HttpMethod httpMethod, String ruleName, String requestPath, int maximumRequestsPerMinute, RateLimitSubject subject) {
   }
 }
