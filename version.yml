@@ -26,9 +26,9 @@
 # - 버전은 항상 높은 버전으로 자동 동기화됩니다
 # ===================================================================
 
-version: "1.6.157"
+version: "1.6.158"
 project_type: "spring" # spring, flutter, react, react-native, react-native-expo, node, basic
 metadata:
-  last_updated: "2026-12-24 02:28:56"
+  last_updated: "2026-12-24 02:49:04"
   last_updated_by: "Cassiiopeia"
-version_code: 161 # app build number
+version_code: 162 # app build number
