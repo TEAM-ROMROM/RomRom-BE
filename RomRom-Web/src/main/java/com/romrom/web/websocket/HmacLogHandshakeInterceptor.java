@@ -18,7 +18,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
  *
  * <p>로그인(JWT) 없이도 동작해야 하므로 기존 @SecuredApi와 동일한 HMAC 서명 방식을 사용한다.
  * 핸드셰이크 HTTP 헤더의 X-Timestamp / X-Signature를 검증한다 (SecuredApiAspect 로직과 동일).
- * 기본 비활성: {@code secured-api.debug-log-stream-enabled=true} 일 때만 연결 (서버 로그 노출 방지).
+ * 기본 비활성: {@code secured-api.debug-log-stream-enabled=true} 일 때만 연결.
  */
 @Component
 @RequiredArgsConstructor

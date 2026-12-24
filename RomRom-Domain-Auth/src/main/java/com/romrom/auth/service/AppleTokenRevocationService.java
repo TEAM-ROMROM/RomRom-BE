@@ -24,7 +24,7 @@ import org.springframework.util.StringUtils;
 
 /**
  * Apple 연결 해제: authorization code > refresh token 교환 > 토큰 취소
- * 서명 키는 서버만 보유 (앱 정책상 탈퇴 시 필수)
+ * 앱 정책상 탈퇴 시 필수
  */
 @Slf4j
 @Service

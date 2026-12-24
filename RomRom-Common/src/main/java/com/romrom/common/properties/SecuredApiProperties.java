@@ -13,12 +13,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class SecuredApiProperties {
 
   /**
-   * 디버그 로그 WebSocket 서명 키 (앱에 들어갈 수 있는 값 > 비밀로 간주하지 않음)
+   * 디버그 로그 WebSocket 서명 키
    */
   private String secretKey;
 
   /**
-   * @SecuredApi(변경 API) 서명 키: CI 전용, 앱에 넣지 않음. 미설정 > 전부 거부
+   * @SecuredApi(변경 API) 서명 키: CI 전용. 미설정 > 전부 거부
    */
   private String ciSecretKey;
 

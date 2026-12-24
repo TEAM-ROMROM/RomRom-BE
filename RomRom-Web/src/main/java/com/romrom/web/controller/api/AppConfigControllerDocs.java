@@ -47,7 +47,7 @@ public interface AppConfigControllerDocs {
   ResponseEntity<SystemResponse> checkVersion();
 
   @ApiChangeLogs({
-      @ApiChangeLog(date = "2026.12.24", author = Author.SUHSAECHAN, issueNumber = 933, description = "서명 키를 CI 전용 키로 분리"),
+      @ApiChangeLog(date = "2026.12.24", author = Author.SUHSAECHAN, issueNumber = 933, description = "CI 전용 키 서명으로 변경"),
       @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 858, description = "platform 파라미터 추가 - 플랫폼별 최신 버전 갱신, 공통 최신 버전은 두 플랫폼 중 낮은 버전"),
       @ApiChangeLog(date = "2026.03.17", author = Author.SUHSAECHAN, issueNumber = 584, description = "앱 최신 버전 업데이트 API 구현 - CI/CD 워크플로우에서 호출"),
   })
