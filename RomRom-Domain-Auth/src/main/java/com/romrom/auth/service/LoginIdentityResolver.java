@@ -16,7 +16,8 @@ import org.springframework.util.StringUtils;
  */
 final class LoginIdentityResolver {
 
-  private static final String KAKAO_UID_PREFIX = "kakao:";
+  // Firebase uid 접두사: kakao:{카카오회원번호}
+  static final String KAKAO_UID_PREFIX = "kakao:";
   private static final String OIDC_KAKAO_PROVIDER = "oidc.kakao";
 
   private LoginIdentityResolver() {

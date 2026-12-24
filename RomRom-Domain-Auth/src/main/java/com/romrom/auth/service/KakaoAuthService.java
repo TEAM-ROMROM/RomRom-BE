@@ -29,7 +29,6 @@ public class KakaoAuthService {
 
   private static final String KAKAO_USER_INFO_URL = "https://kapi.kakao.com/v2/user/me";
   private static final String KAKAO_TOKEN_INFO_URL = "https://kapi.kakao.com/v1/user/access_token_info";
-  private static final String KAKAO_UID_PREFIX = "kakao:";
 
   private final OkHttpClient okHttpClient;
   private final ObjectMapper objectMapper;
@@ -58,7 +57,7 @@ public class KakaoAuthService {
     serverClaims.put(KakaoTokenClaims.IS_KAKAO_APP_VERIFIED, isKakaoAppVerified);
     readVerifiedEmail(kakaoUserInfo).ifPresent(email -> serverClaims.put(KakaoTokenClaims.KAKAO_EMAIL, email));
 
-    String firebaseCustomToken = createFirebaseCustomToken(KAKAO_UID_PREFIX + kakaoUserId, serverClaims);
+    String firebaseCustomToken = createFirebaseCustomToken(LoginIdentityResolver.KAKAO_UID_PREFIX + kakaoUserId, serverClaims);
 
     log.debug("Firebase Custom Token 발급 완료: kakaoUserId={}", kakaoUserId);
 

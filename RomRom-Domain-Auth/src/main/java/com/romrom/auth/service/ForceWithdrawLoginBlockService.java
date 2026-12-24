@@ -30,7 +30,7 @@ public class ForceWithdrawLoginBlockService {
   private static final String PRODUCTION_PROFILE = "prod";
   private static final String HMAC_ALGORITHM = "HmacSHA256";
   private static final int MINIMUM_KEY_LENGTH = 32;
-  private static final String KAKAO_UID_PREFIX = "kakao:";
+  // 차단 목록 해시 입력 접두사: uid 접두사가 바뀌어도 유지 (저장된 해시와 연결)
   private static final String KAKAO_IDENTIFIER_PREFIX = "kakao:";
   private static final String EMAIL_IDENTIFIER_PREFIX = "email:";
 
@@ -102,8 +102,8 @@ public class ForceWithdrawLoginBlockService {
 
   private List<String> toIdentifierHashes(Member member) {
     List<String> identifiers = new ArrayList<>();
-    if (member.getFirebaseUid() != null && member.getFirebaseUid().startsWith(KAKAO_UID_PREFIX)) {
-      identifiers.add(KAKAO_IDENTIFIER_PREFIX + member.getFirebaseUid().substring(KAKAO_UID_PREFIX.length()));
+    if (member.getFirebaseUid() != null && member.getFirebaseUid().startsWith(LoginIdentityResolver.KAKAO_UID_PREFIX)) {
+      identifiers.add(KAKAO_IDENTIFIER_PREFIX + member.getFirebaseUid().substring(LoginIdentityResolver.KAKAO_UID_PREFIX.length()));
     }
     addEmailIdentifier(identifiers, member.getEmail());
     return identifiers.stream().map(this::hash).toList();
@@ -112,7 +112,7 @@ public class ForceWithdrawLoginBlockService {
   private List<String> toIdentifierHashes(LoginIdentity identity) {
     List<String> identifiers = new ArrayList<>();
     if (identity.kakaoFirebaseUid() != null) {
-      identifiers.add(KAKAO_IDENTIFIER_PREFIX + identity.kakaoFirebaseUid().substring(KAKAO_UID_PREFIX.length()));
+      identifiers.add(KAKAO_IDENTIFIER_PREFIX + identity.kakaoFirebaseUid().substring(LoginIdentityResolver.KAKAO_UID_PREFIX.length()));
     }
     addEmailIdentifier(identifiers, identity.verifiedEmail());
     return identifiers.stream().map(this::hash).toList();

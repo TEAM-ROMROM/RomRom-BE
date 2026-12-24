@@ -1,0 +1,5 @@
+description=카카오 uid 접두사 재선언 금지, LoginIdentityResolver.KAKAO_UID_PREFIX 사용 (#930)
+paths=RomRom-Application/src/main/java/,RomRom-Domain-Auth/src/main/java/,RomRom-Domain-Member/src/main/java/,RomRom-Web/src/main/java/
+extensions=.java
+exclude=RomRom-Domain-Auth/src/main/java/com/romrom/auth/service/LoginIdentityResolver.java
+pattern=KAKAO_UID_PREFIX\s*=\s*"
