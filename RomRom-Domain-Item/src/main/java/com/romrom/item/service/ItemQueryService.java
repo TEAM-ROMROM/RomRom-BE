@@ -11,6 +11,7 @@ import com.romrom.common.repository.EmbeddingRepository;
 import com.romrom.item.dto.HomeFeedVarietyOption;
 import com.romrom.item.dto.ItemRequest;
 import com.romrom.item.dto.ItemResponse;
+import com.romrom.item.dto.PublicItemResponse;
 import com.romrom.item.entity.mongo.LikeHistory;
 import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.UserInteractionScore;
@@ -303,7 +304,7 @@ public class ItemQueryService {
    * - 탈퇴/정지 사용자의 물품, 삭제된 물품은 접근 차단
    */
   @Transactional(readOnly = true)
-  public ItemResponse getPublicItemDetail(UUID itemId) {
+  public PublicItemResponse getPublicItemDetail(UUID itemId) {
     Item item = itemService.findItemById(itemId);
     Member itemOwner = item.getMember();
 
@@ -325,9 +326,7 @@ public class ItemQueryService {
       throw new CustomException(ErrorCode.ITEM_ADMIN_HIDDEN);
     }
 
-    return ItemResponse.builder()
-        .item(item)
-        .build();
+    return PublicItemResponse.from(item);
   }
 
   /**
