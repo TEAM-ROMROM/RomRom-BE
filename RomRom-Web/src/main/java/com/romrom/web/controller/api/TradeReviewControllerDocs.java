@@ -66,8 +66,7 @@ public interface TradeReviewControllerDocs {
             - `tradeReviewRating`: 종합 평가 (BAD/GOOD/GREAT)
             - `tradeReviewTags`: 세부 항목 태그 목록
             - `reviewComment`: 한마디 (최대 200자, 선택)
-            - `reviewerMember`: 후기 작성자 회원 정보
-            - `reviewedMember`: 후기 받은 회원 정보
+            - `reviewerMember`: 후기 작성자 표시 정보 (memberId, nickname, profileUrl, accountStatus, locationAddress)
 
           ## 에러코드
           - **`INVALID_REQUEST`**: memberId가 누락되었습니다.
