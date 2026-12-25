@@ -4,6 +4,7 @@ import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.common.dto.Author;
 import com.romrom.item.dto.ItemRequest;
 import com.romrom.item.dto.ItemResponse;
+import com.romrom.item.dto.PublicItemResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import me.suhsaechan.suhapilog.annotation.ApiChangeLog;
 import me.suhsaechan.suhapilog.annotation.ApiChangeLogs;
@@ -518,9 +519,8 @@ public interface ItemControllerDocs {
           ## 요청 파라미터
           - **`itemId (UUID)`**: 물품 ID (쿼리 파라미터)
 
-          ## 반환값 (ItemResponse)
-          - **`item`**: 물품 정보 (ItemImage, Member 포함)
-          - 로그인 컨텍스트가 없으므로 `isLiked`, `isBlocked`, `isReported` 필드는 세팅되지 않음
+          ## 반환값 (PublicItemResponse)
+          - **`item`**: 미리보기에 쓰는 값 (itemId, itemName, itemDescription, price, itemImages[].imageUrl)
 
           ## 에러 응답
           - **ITEM_NOT_FOUND**: 존재하지 않거나 삭제된 물품
@@ -528,7 +528,7 @@ public interface ItemControllerDocs {
           - **SUSPENDED_MEMBER**: 정지된 사용자의 물품
           """
   )
-  ResponseEntity<ItemResponse> getPublicItemDetail(UUID itemId);
+  ResponseEntity<PublicItemResponse> getPublicItemDetail(UUID itemId);
 
   @ApiChangeLogs({
       @ApiChangeLog(date = "2026.11.03", author = Author.SUHSAECHAN, issueNumber = 844, description = "회원당 분당 20회 초과 시 429(TOO_MANY_REQUESTS) 응답 추가"),

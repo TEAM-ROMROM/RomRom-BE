@@ -4,6 +4,7 @@ import com.romrom.ai.service.CategoryMatchingService;
 import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.item.dto.ItemRequest;
 import com.romrom.item.dto.ItemResponse;
+import com.romrom.item.dto.PublicItemResponse;
 import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.service.ItemPromotionService;
 import com.romrom.item.service.ItemQueryService;
@@ -75,7 +76,7 @@ public class ItemController implements ItemControllerDocs, ItemSearchControllerD
   @Override
   @GetMapping(value = "/public/get")
   @LogMonitor
-  public ResponseEntity<ItemResponse> getPublicItemDetail(
+  public ResponseEntity<PublicItemResponse> getPublicItemDetail(
       @RequestParam("itemId") UUID itemId) {
     return ResponseEntity.ok(itemQueryService.getPublicItemDetail(itemId));
   }
