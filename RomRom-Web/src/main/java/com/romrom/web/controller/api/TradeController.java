@@ -69,17 +69,6 @@ public class TradeController implements TradeControllerDocs, TradeReviewControll
   }
 
   @Override
-  @PostMapping(value = "/accept", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-  @LogMonitor
-  public ResponseEntity<Void> acceptTradeRequest(
-      @AuthenticationPrincipal CustomUserDetails customUserDetails,
-      @ModelAttribute TradeRequest request) {
-    request.setMember(customUserDetails.getMember());
-    tradeRequestService.completeTrade(request);
-    return ResponseEntity.ok().build();
-  }
-
-  @Override
   @PostMapping(value = "/delete", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @LogMonitor
   public ResponseEntity<Void> cancelTradeRequest(

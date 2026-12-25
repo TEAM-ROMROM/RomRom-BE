@@ -41,7 +41,6 @@ public class TradeRequestService {
   private final MemberLocationVerificationService memberLocationVerificationService;
   private final TradeRequestPageSorter tradeRequestPageSorter;
   private final TradeRequestContentPolicy tradeRequestContentPolicy;
-  private final ItemReservationService itemReservationService;
 
   // 거래 요청 존재 여부 확인
   @Transactional
@@ -200,40 +199,6 @@ public class TradeRequestService {
 
     // 교환 요청 거절 알림 (요청 보낸 사람, 커밋 후 발송, #861)
     publishTradeRequestRejectedEvent(tradeRequestHistory);
-  }
-
-  // 거래 완료로 변경
-  @Transactional
-  public void completeTrade(TradeRequest request) {
-    tradeRequestHistoryRepository.findForStatusChange(request.getTradeRequestHistoryId());
-    TradeRequestHistory tradeRequestHistory = tradeRequestHistoryRepository.findById(request.getTradeRequestHistoryId())
-      .orElseThrow(() -> new CustomException(ErrorCode.TRADE_REQUEST_NOT_FOUND));
-
-    Item takeItem = tradeRequestHistory.getTakeItem();
-    Item giveItem = tradeRequestHistory.getGiveItem();
-    memberBlockService.verifyNotBlocked(giveItem.getMember().getMemberId(), takeItem.getMember().getMemberId());
-
-    // 요청을 받은 사람만 가능
-    verifyItemOwner(request.getMember(), takeItem);
-
-    if (tradeRequestHistory.getTradeStatus() != TradeStatus.PENDING) {
-      log.warn("거래 요청이 이미 처리되었습니다. 완료할 수 없습니다. tradeRequestHistoryId={}, currentStatus={}",
-        tradeRequestHistory.getTradeRequestHistoryId(), tradeRequestHistory.getTradeStatus());
-      throw new CustomException(ErrorCode.TRADE_ALREADY_PROCESSED);
-    }
-
-    tradeRequestHistory.completeTrade();
-    itemReservationService.cleanUpAfterTradeCompleted(tradeRequestHistory);
-
-    log.debug("거래 완료: tradeRequestHistoryId={}", tradeRequestHistory.getTradeRequestHistoryId());
-
-    // 교환 완료 알림 (요청 보낸 사람, 채팅방 없이 완료 > 상대 물품 상세, #861)
-    eventPublisher.publishEvent(TradeProgressNotificationEvent.completedWithoutChatRoom(
-        giveItem.getMember().getMemberId(),
-        tradeRequestHistory.getTradeRequestHistoryId(),
-        takeItem.getItemId(),
-        takeItem.getMember().getNickname()
-    ));
   }
 
   // 거래 요청 수정
