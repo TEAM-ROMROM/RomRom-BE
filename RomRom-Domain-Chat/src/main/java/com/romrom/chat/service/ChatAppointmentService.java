@@ -13,6 +13,7 @@ import com.romrom.chat.service.ChatMessageService.SendableChatRoom;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.member.entity.Member;
+import com.romrom.member.service.MemberBlockService;
 import com.romrom.notification.event.ChatMessageReceivedEvent;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ public class ChatAppointmentService {
   private final ChatMessageRepository chatMessageRepository;
   private final ChatUserStateRepository chatUserStateRepository;
   private final ChatWebSocketService chatWebSocketService;
+  private final MemberBlockService memberBlockService;
   private final ApplicationEventPublisher eventPublisher;
 
   /**
@@ -174,14 +176,16 @@ public class ChatAppointmentService {
   }
 
   /**
-   * 상대가 방 밖이고 이 방 알림 켜짐이면 채팅 푸시 (나간 상대 제외)
+   * 상대가 방 밖이고 이 방 알림 켜짐이면 채팅 푸시 (나간 상대·차단 관계 제외)
    */
   private void publishPushToAbsentOpponent(UUID chatRoomId, Member changedMember, String pushBody) {
     ChatUserState opponentState = chatUserStateRepository
         .findByChatRoomIdAndMemberIdNot(chatRoomId, changedMember.getMemberId())
         .orElse(null);
     if (opponentState == null || opponentState.isDeleted() || opponentState.isPresent()
-        || opponentState.isNotificationMuted()) {
+        || opponentState.isNotificationMuted()
+        // 차단 뒤에도 약속 취소는 되지만 상대에게 알리지 않음
+        || memberBlockService.isBlocked(changedMember.getMemberId(), opponentState.getMemberId())) {
       return;
     }
     eventPublisher.publishEvent(new ChatMessageReceivedEvent(
