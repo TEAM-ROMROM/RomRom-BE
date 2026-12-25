@@ -81,22 +81,6 @@ public class TradeProgressNotificationEvent extends NotificationEvent {
   }
 
   /**
-   * 채팅 없이 바로 교환 완료 > 요청 보낸 사람에게, 상대 물품 상세로 이동
-   */
-  public static TradeProgressNotificationEvent completedWithoutChatRoom(
-      UUID targetMemberId,
-      UUID tradeRequestHistoryId,
-      UUID partnerItemId,
-      String partnerNickname
-  ) {
-    TradeProgressNotificationEvent event = ofType(targetMemberId, NotificationType.TRADE_COMPLETED,
-        tradeRequestHistoryId, partnerNickname);
-    event.addPayload("itemId", partnerItemId);
-    event.setDeepLink(ITEM_DETAIL_DEEP_LINK_PREFIX + partnerItemId);
-    return event;
-  }
-
-  /**
    * 거래 후기 도착 > 후기 받은 사람에게, 내 받은 후기로 이동
    */
   public static TradeProgressNotificationEvent reviewReceived(

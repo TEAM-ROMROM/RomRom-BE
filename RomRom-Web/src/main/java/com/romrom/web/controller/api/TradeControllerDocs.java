@@ -112,36 +112,6 @@ public interface TradeControllerDocs {
   );
 
   @ApiChangeLogs({
-      @ApiChangeLog(date = "2026.11.05", author = Author.SUHSAECHAN, issueNumber = 859, description = "거래 완료 시 두 물품의 남은 대기(PENDING) 요청 CANCELED 처리 + 예약 해제"),
-      @ApiChangeLog(date = "2026.01.03", author = Author.WISEUNGJAE, issueNumber = 428, description = "차단된 회원과의 거래 요청 변경을 방지하는 검증 로직 추가"),
-      @ApiChangeLog(date = "2025.09.11", author = Author.KIMNAYOUNG, issueNumber = 301, description = "거래 완료 상태로 변경"),
-  })
-  @Operation(
-      summary = "거래 완료로 변경",
-      description = """
-          ## 인증(JWT): **필요**
-          
-          ## 요청 파라미터 (TradeRequest)
-          - **`member`**: 회원
-          - **`tradeRequestHistoryId`**: 거래 요청 ID (UUID)
-          
-          ## 반환값 (Void)
-          
-          ## 에러코드
-          - **`ITEM_NOT_FOUND`**: 해당 물품을 찾을 수 없습니다.
-          - **`TRADE_REQUEST_NOT_FOUND`**: 해당 거래 요청이 존재하지 않습니다.
-          - **`INVALID_ITEM_OWNER`**: 해당 물품의 소유주가 아닙니다.
-          - **`TRADE_ALREADY_PROCESSED`**: 이미 처리(완료, 취소)된 거래 요청입니다.
-          
-          ## 설명
-          - 거래 요청 완료 상태로 변경
-          - 해당 물품 EXCHANGED 상태로 변경
-          - 두 물품이 포함된 다른 대기(PENDING) 요청은 CANCELED 처리 (채팅 완료 확정·관리자 강제 완료도 동일)
-          """
-  )
-  ResponseEntity<Void> acceptTradeRequest(CustomUserDetails customUserDetails, TradeRequest tradeRequest);
-
-  @ApiChangeLogs({
       @ApiChangeLog(date = "2026.01.03", author = Author.WISEUNGJAE, issueNumber = 428, description = "차단된 회원과의 거래 요청 변경을 방지하는 검증 로직 추가"),
       @ApiChangeLog(date = "2025.09.11", author = Author.KIMNAYOUNG, issueNumber = 301, description = "예외 처리 추가"),
       @ApiChangeLog(date = "2025.04.03", author = Author.KIMNAYOUNG, issueNumber = 96, description = "받은/보낸 요청 멤버 검증 로직"),
