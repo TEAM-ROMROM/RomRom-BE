@@ -25,8 +25,10 @@ import com.romrom.member.repository.MemberRepository;
 import com.romrom.member.repository.mongo.SanctionHistoryRepository;
 import com.romrom.member.service.LoginHistoryService;
 import io.jsonwebtoken.ExpiredJwtException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +54,7 @@ public class AuthService {
   private final FirebaseTokenVerifier firebaseTokenVerifier;
   private final LoginHistoryService loginHistoryService;
   private final ForceWithdrawLoginBlockService forceWithdrawLoginBlockService;
+  private final RefreshTokenSessionStore refreshTokenSessionStore;
 
   /**
    * Firebase 통합 로그인: 토큰 검증 > 회원 조회·생성 > 플랫폼 검사 > 정지 확인(만료 시 자동 해제) > JWT 발급
@@ -316,10 +319,17 @@ public class AuthService {
       throw new SuspendedMemberException(member.getSuspendReason(), member.getSuspendedUntil());
     }
 
-    // 재발급 (로그인 세션 유지, sid 없는 옛 토큰은 새 세션)
-    String sessionId = Optional.ofNullable(jwtUtil.getSessionId(refreshToken)).orElseGet(jwtUtil::newSessionId);
+    // 재발급 (로그인 세션 유지, sid 없는 옛 토큰은 토큰에서 만든 고정 세션: 재시도도 같은 세션)
+    String sessionId = Optional.ofNullable(jwtUtil.getSessionId(refreshToken))
+        .orElseGet(() -> UUID.nameUUIDFromBytes(refreshToken.getBytes(StandardCharsets.UTF_8)).toString());
     String newAccessToken = jwtUtil.createAccessToken(customUserDetails, sessionId);
     String newRefreshToken = jwtUtil.createRefreshToken(customUserDetails, sessionId);
+
+    // 세션별 대조 (여러 기기는 세션이 달라 서로 영향 없음)
+    if (!refreshTokenSessionStore.rotate(sessionId, refreshToken, newRefreshToken, jwtUtil.getRefreshExpirationTime())) {
+      log.warn("[auth reissue] rejected 401 : outdated refresh token, memberId={}", member.getMemberId());
+      throw new CustomException(ErrorCode.EXPIRED_REFRESH_TOKEN);
+    }
 
     // 새 RefreshToken을 Redis에 저장 (기존 RT 덮어쓰기로 자동 무효화)
     redisTemplate.opsForValue().set(
@@ -344,7 +354,7 @@ public class AuthService {
   /**
    * refresh 토큰 인증: 서명·만료 > 용도 > 회원·폐기 확인
    * 폐기된 토큰은 만료로 응답 (앱이 로그인 화면으로 전환)
-   * 저장값(RT:)과는 비교 안 함: 회원당 1개라 여러 기기 회원이 로그아웃됨
+   * 저장값(RT:)과는 비교 안 함: 회원당 1개라 여러 기기 회원이 로그아웃됨 (세션별 대조는 reissue)
    */
   private CustomUserDetails authenticateRefreshToken(String refreshToken) {
     try {
