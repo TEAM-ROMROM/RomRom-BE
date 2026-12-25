@@ -2,7 +2,6 @@ package com.romrom.item.dto;
 
 import com.romrom.item.entity.postgres.Item;
 import com.romrom.item.entity.postgres.TradeRequestHistory;
-import com.romrom.item.entity.postgres.TradeReview;
 import java.util.List;
 import lombok.*;
 import org.springframework.data.domain.Page;
@@ -19,7 +18,7 @@ public class TradeResponse {
   private Page<TradeRequestHistory> tradeRequestHistoryPage;
   private Page<Item> itemPage;
   private Boolean tradeRequestHistoryExists;
-  private Page<TradeReview> tradeReviewPage;
+  private Page<TradeReviewResponse> tradeReviewPage;
 
   // 거래 요청 상세: 내가 이 거래 후기를 썼는지 (미조회 > null, #858)
   private Boolean isReviewWrittenByMe;

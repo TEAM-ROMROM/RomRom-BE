@@ -7,13 +7,13 @@ import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
 import com.romrom.item.dto.TradeRequest;
 import com.romrom.item.dto.TradeResponse;
+import com.romrom.item.dto.TradeReviewResponse;
 import com.romrom.item.dto.TradeReviewStats;
 import com.romrom.item.entity.postgres.TradeRequestHistory;
 import com.romrom.item.entity.postgres.TradeReview;
 import com.romrom.item.repository.postgres.TradeRequestHistoryRepository;
 import com.romrom.item.repository.postgres.TradeReviewRepository;
 import com.romrom.member.entity.Member;
-import com.romrom.member.entity.MemberLocation;
 import com.romrom.member.repository.MemberLocationRepository;
 import com.romrom.notification.event.TradeProgressNotificationEvent;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -130,21 +129,18 @@ public class TradeReviewService {
       pageRequest
     );
 
-    // reviewerMember의 @Transient 위치 정보 수동 설정 (MemberLocation 별도 조회 필요)
-    // + 관리자에 의해 블라인드 처리된 후기는 내용(태그/한마디)을 안내문구로 치환 (자리는 남김)
-    tradeReviewPage.forEach(tradeReview -> {
-      Member reviewerMember = tradeReview.getReviewerMember();
-      Optional<MemberLocation> reviewerLocationOptional = memberLocationRepository.findByMemberMemberId(reviewerMember.getMemberId());
-      reviewerLocationOptional.ifPresent(reviewerLocation -> {
-        reviewerMember.setLatitude(reviewerLocation.getLatitude());
-        reviewerMember.setLongitude(reviewerLocation.getLongitude());
-      });
-
+    // 후기마다: 블라인드면 내용(태그/한마디)을 안내문구로 치환 (자리는 남김) > 작성자 동네를 붙여 응답으로
+    Page<TradeReviewResponse> tradeReviewResponsePage = tradeReviewPage.map(tradeReview -> {
       maskIfBlinded(tradeReview);
+      String reviewerLocationAddress = memberLocationRepository
+          .findByMemberMemberId(tradeReview.getReviewerMember().getMemberId())
+          .map(reviewerLocation -> reviewerLocation.getSiGunGu() + " " + reviewerLocation.getEupMyoenDong())
+          .orElse(null);
+      return TradeReviewResponse.from(tradeReview, reviewerLocationAddress);
     });
 
     return TradeResponse.builder()
-        .tradeReviewPage(tradeReviewPage)
+        .tradeReviewPage(tradeReviewResponsePage)
         .build();
   }
 
