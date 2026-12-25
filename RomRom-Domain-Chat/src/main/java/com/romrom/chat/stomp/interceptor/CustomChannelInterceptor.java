@@ -3,11 +3,13 @@ package com.romrom.chat.stomp.interceptor;
 import com.romrom.auth.dto.CustomUserDetails;
 import com.romrom.auth.jwt.JwtUtil;
 import com.romrom.chat.stomp.presence.ChatSessionPresenceRegistry;
+import com.romrom.common.constant.AccountStatus;
 import com.romrom.common.exception.CustomException;
 import com.romrom.common.exception.ErrorCode;
+import com.romrom.member.service.MemberService;
 import java.time.LocalDateTime;
 import java.util.Map;
-
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.Message;
@@ -29,6 +31,7 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
 
   private final JwtUtil jwtUtil;
   private final ChatSessionPresenceRegistry chatSessionPresenceRegistry;
+  private final MemberService memberService;
 
   @Override
   public Message<?> preSend(Message<?> message, MessageChannel messageChannel) {
@@ -61,7 +64,7 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
         return message;
       }
       case SEND -> { // 클라이언트 -> 서버(브로커) 메시지 발행
-        validatePrincipalExpiration(accessor);
+        verifyNotSuspended(validatePrincipalExpiration(accessor));
         return message;
       }
       case MESSAGE -> { // 서버(브로커) -> 클라이언트 발행된 메시지
@@ -88,6 +91,11 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
       throw new CustomException(ErrorCode.INVALID_ACCESS_TOKEN);
     }
     CustomUserDetails customUserDetails = (CustomUserDetails) jwtUtil.getAuthentication(token).getPrincipal();
+    // 정지 회원 연결 거절 (REST 필터와 같은 기준, 앱은 ERROR 수신 > 토큰 재발급의 403 으로 정지 안내)
+    if (customUserDetails.getMember().getAccountStatus() == AccountStatus.SUSPENDED_ACCOUNT) {
+      log.warn("[stomp] rejected 403 : suspended member connect, memberId={}", customUserDetails.getMember().getMemberId());
+      throw new CustomException(ErrorCode.SUSPENDED_MEMBER);
+    }
     customUserDetails.confirmExpire(jwtUtil.getRemainingValidationMilliSecond(token));
     accessor.setUser(customUserDetails); // StompHeaderAccessor의 setUser()는 principal 타입 -> getName() 밖에 못함
     // 그러나 MessageMapping 에서 스프링이 user를 자동으로 넣어주므로 이 메서드는 꼭 필요함
@@ -144,7 +152,7 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
   /**
    * 요청 Principal 만료 검증
    */
-  private void validatePrincipalExpiration(StompHeaderAccessor accessor) {
+  private CustomUserDetails validatePrincipalExpiration(StompHeaderAccessor accessor) {
     // accessor.getUser() -> @Presend 메서드가 끝난 이후에 정보가 채워지기 떄문에, null이 반환됨
     // 따라서 세션으로 사용자 정보를 조회해야 함
     Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
@@ -159,6 +167,18 @@ public class CustomChannelInterceptor implements ChannelInterceptor {
       throw new CustomException(ErrorCode.UNAUTHORIZED);
     }
     customUserDetails.validateExpiration();
+    return customUserDetails;
+  }
+
+  /**
+   * 연결 뒤에 정지된 회원의 전송 거절 (세션의 회원 정보는 연결 시점 값이라 DB 상태를 다시 확인)
+   */
+  private void verifyNotSuspended(CustomUserDetails customUserDetails) {
+    UUID memberId = customUserDetails.getMember().getMemberId();
+    if (memberService.isSuspendedMember(memberId)) {
+      log.warn("[stomp] rejected 403 : suspended member send, memberId={}", memberId);
+      throw new CustomException(ErrorCode.SUSPENDED_MEMBER);
+    }
   }
 
   private String convertToExchangeDestination(String destination) {

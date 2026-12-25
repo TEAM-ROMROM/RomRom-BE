@@ -134,4 +134,7 @@ public interface MemberRepository extends JpaRepository<Member, UUID> {
 
   // 탈퇴 비식별 후 보관 기간이 지난 회원 (신고 기록 파기 대상 찾기)
   List<Member> findByWithdrawnAtBefore(java.time.LocalDateTime threshold);
+
+  // 정지 여부 확인 (열려 있는 채팅 연결의 전송 차단용)
+  boolean existsByMemberIdAndAccountStatus(UUID memberId, AccountStatus accountStatus);
 }

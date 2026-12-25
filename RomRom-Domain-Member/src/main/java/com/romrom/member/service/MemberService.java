@@ -48,6 +48,14 @@ public class MemberService {
   private final SystemConfigCacheService systemConfigCacheService;
 
   /**
+   * 정지 여부 조회 (열려 있는 채팅 연결의 전송 차단용)
+   */
+  @Transactional(readOnly = true)
+  public boolean isSuspendedMember(UUID memberId) {
+    return memberRepository.existsByMemberIdAndAccountStatus(memberId, AccountStatus.SUSPENDED_ACCOUNT);
+  }
+
+  /**
    * 사용자 정보 반환
    */
   @Transactional(readOnly = true)
