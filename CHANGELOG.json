@@ -1,11 +1,41 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-25T07:31:31Z",
-    "currentVersion": "1.6.160",
+    "lastUpdated": "2026-12-27T16:16:28Z",
+    "currentVersion": "1.6.165",
     "projectType": "spring",
-    "totalReleases": 134
+    "totalReleases": 135,
+    "projectTypes": [
+      "spring"
+    ]
   },
   "releases": [
+    {
+      "version": "1.6.165",
+      "project_type": "spring",
+      "project_types": [
+        "spring"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 950,
+      "raw_summary": "## 릴리스 노트\n\n* **버그 수정**\n  * 정지된 회원은 채팅에 연결하거나 글을 보낼 수 없어요\n  * 차단한 상대에게는 약속 취소 알림이 가지 않아요\n\n* **개선**\n  * 지난 로그인 토큰이 다시 쓰이지 않게 관리해요\n  * 앱이 쓰지 않는 거래 완료 기능을 정리했어요",
+      "parsed_changes": {
+        "버그_수정": {
+          "title": "버그 수정",
+          "items": [
+            "정지된 회원은 채팅에 연결하거나 글을 보낼 수 없어요",
+            "차단한 상대에게는 약속 취소 알림이 가지 않아요"
+          ]
+        },
+        "개선": {
+          "title": "개선",
+          "items": [
+            "지난 로그인 토큰이 다시 쓰이지 않게 관리해요",
+            "앱이 쓰지 않는 거래 완료 기능을 정리했어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.160",
       "project_type": "spring",
