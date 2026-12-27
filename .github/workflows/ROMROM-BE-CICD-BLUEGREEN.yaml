@@ -6,6 +6,11 @@ on:
       - deploy
   workflow_dispatch:
 
+# 배포가 겹치면 두 색 판별이 어긋남 > 취소하지 않고 대기
+concurrency:
+  group: romrom-be-bluegreen
+  cancel-in-progress: false
+
 env:
   PROJECT_NAME: romrom
   DOCKERHUB_REPO: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -128,6 +133,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           port: ${{ secrets.SERVER_PORT }}
+          # 기동 대기·Traefik 확인·drain 합이 기본 10분에 가까움 > 도중 끊김 방지
+          command_timeout: 20m
           script: |
             set -e
             export PATH=$PATH:/usr/local/bin
@@ -138,18 +145,51 @@ jobs:
             APP_PORT="${{ env.APP_EXPOSE_PORT }}"
             MOUNT_DIR="${{ env.MOUNT_DIR }}"
             PROFILE="${{ env.SPRING_PROFILE }}"
+            # 기동 대기 (최대 180초)
+            HEALTH_WAIT_ATTEMPTS=90
+            HEALTH_WAIT_SECONDS=2
+            # unhealthy 판정(5초 x 5회) + 처리 중 요청
+            DRAIN_WAIT_SECONDS=40
+            # 앱 정상 종료 제한(30초)보다 길게
+            STOP_GRACE_SECONDS=40
+            # 상태 검사 없는 옛 것은 drain 이 안 들음 > 새 연결을 거절하는 시간을 줄임
+            NO_HEALTHCHECK_STOP_SECONDS=3
+            # Traefik 이 새 컨테이너를 잡았는지 확인 (최대 30초)
+            ROUTE_CHECK_ATTEMPTS=15
+            TRAEFIK_PORT=8079
+            DRAIN_MARKER="/tmp/.romrom-drain"
+            READY_MARKER="/tmp/.romrom-ready"
 
             echo "이미지 풀: ${IMAGE}"
             echo $PW | sudo -S $DOCKER pull "${IMAGE}"
 
-            # 현재 active 슬롯 판별 (blue 우선)
-            if sudo $DOCKER ps --format '{{.Names}}' | grep -q "^romrom-back-blue$"; then
-              OLD_SLOT="blue"
-              NEW_SLOT="green"
-            else
-              OLD_SLOT="green"
-              NEW_SLOT="blue"
-            fi
+            # 서비스 중인 슬롯 판별: 이름이 아니라 상태 (실행 중 + healthy 또는 상태 검사 없음 + drain 안 됨)
+            # 판단할 수 없으면 아무것도 지우지 않고 중단 (#951)
+            abort() { echo "[중단] $1 : 아무것도 바꾸지 않음. NAS 에서 docker ps -a --filter name=romrom-back- 확인"; exit 1; }
+            ALL_CONTAINERS=$(echo $PW | sudo -S $DOCKER ps -a --format '{{.Names}}') || abort "컨테이너 목록 조회 실패"
+            EXISTING_COUNT=0
+            SERVING_SLOTS=""
+            for SLOT in blue green; do
+              echo "${ALL_CONTAINERS}" | grep -qx "romrom-back-${SLOT}" || continue
+              EXISTING_COUNT=$((EXISTING_COUNT + 1))
+              STATE=$(echo $PW | sudo -S $DOCKER inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "romrom-back-${SLOT}") \
+                || abort "${SLOT} 상태 조회 실패"
+              case "${STATE}" in
+                running/healthy|running/|running/none) ;;
+                *) echo "${SLOT}: ${STATE} (서비스 중 아님)"; continue ;;
+              esac
+              DRAIN=$(echo $PW | sudo -S $DOCKER exec "romrom-back-${SLOT}" sh -c "if [ -f ${DRAIN_MARKER} ]; then echo drained; else echo clear; fi") \
+                || abort "${SLOT} drain 표식 조회 실패"
+              if [ "${DRAIN}" = "clear" ]; then SERVING_SLOTS="${SERVING_SLOTS}${SLOT} "; else echo "${SLOT}: drain 됨 (서비스 중 아님)"; fi
+            done
+
+            case "${SERVING_SLOTS}" in
+              "blue ") OLD_SLOT="blue"; NEW_SLOT="green" ;;
+              "green ") OLD_SLOT="green"; NEW_SLOT="blue" ;;
+              "") [ "${EXISTING_COUNT}" = "0" ] || abort "서비스 중인 슬롯이 없음"
+                  OLD_SLOT="green"; NEW_SLOT="blue" ;;
+              *) abort "두 슬롯이 모두 서비스 중" ;;
+            esac
 
             OLD_CONTAINER="romrom-back-${OLD_SLOT}"
             NEW_CONTAINER="romrom-back-${NEW_SLOT}"
@@ -162,6 +202,14 @@ jobs:
               echo $PW | sudo -S $DOCKER rm -f "${NEW_CONTAINER}"
             fi
 
+            # drain 표식 > unhealthy > Traefik 이 새 요청을 보내지 않음
+            # 처음 준비될 때까지 전체 health(DB 포함), 그 뒤에는 포트 응답만 (DB 지연으로 하나뿐인 서버가 빠지지 않게)
+            HEALTH_CMD="[ -f ${DRAIN_MARKER} ] && exit 1; [ -f ${READY_MARKER} ] && exec nc -z 127.0.0.1 ${APP_PORT}; curl -fsS -o /dev/null http://localhost:${APP_PORT}/actuator/health && touch ${READY_MARKER}"
+            # 새 컨테이너만 받는 확인용 라우터 (슬롯별 이름)
+            VERIFY_NAME="romrom-verify-${NEW_SLOT}"
+            VERIFY_HOST="${NEW_SLOT}.verify.romrom.internal"
+
+            # healthy 가 된 컨테이너만 Traefik 대상에 들어감 (#951)
             # 재시작 정책 unless-stopped: 비정상 종료·NAS 재부팅 시 자동 복구, 직접 멈춘 컨테이너는 유지 (#852)
             # 직전 슬롯은 아래에서 rm -f로 지우므로 재부팅 뒤 두 슬롯이 함께 뜨지 않음
             echo "${NEW_CONTAINER} 신규 컨테이너 실행"
@@ -169,7 +217,11 @@ jobs:
               --name "${NEW_CONTAINER}" \
               --restart unless-stopped \
               --network traefik-network \
-              --no-healthcheck \
+              --health-cmd "${HEALTH_CMD}" \
+              --health-interval 5s \
+              --health-timeout 5s \
+              --health-retries 5 \
+              --health-start-period 120s \
               -e TZ=Asia/Seoul \
               -e "SPRING_PROFILES_ACTIVE=${PROFILE}" \
               -e "CONTROL_TOWER_EVENT_TOKEN=${{ secrets.CONTROL_TOWER_EVENT_TOKEN }}" \
@@ -190,31 +242,67 @@ jobs:
               --label "traefik.http.routers.romrom-back.entrypoints=web" \
               --label "traefik.http.routers.romrom-back.rule=Host(\`api.romrom.suhsaechan.kr\`)" \
               --label "traefik.http.services.romrom-back.loadbalancer.server.port=8080" \
+              --label "traefik.http.routers.romrom-back.service=romrom-back" \
+              --label "traefik.http.routers.${VERIFY_NAME}.entrypoints=web" \
+              --label "traefik.http.routers.${VERIFY_NAME}.rule=Host(\`${VERIFY_HOST}\`)" \
+              --label "traefik.http.routers.${VERIFY_NAME}.service=${VERIFY_NAME}" \
+              --label "traefik.http.services.${VERIFY_NAME}.loadbalancer.server.port=8080" \
               "${IMAGE}"
-            echo $PW | sudo -S $DOCKER network connect selenium-chrome-network "${NEW_CONTAINER}"
+            discard_new_container() {
+              echo "$PW" | sudo -S $DOCKER logs --tail=200 "${NEW_CONTAINER}" || true
+              echo $PW | sudo -S $DOCKER rm -f "${NEW_CONTAINER}"
+              exit 1
+            }
+            echo $PW | sudo -S $DOCKER network connect selenium-chrome-network "${NEW_CONTAINER}" \
+              || { echo "[오류] 네트워크 연결 실패 → 신규 컨테이너 제거, 기존 유지"; discard_new_container; }
 
-            echo "헬스체크 시작 (최대 120초)"
+            echo "헬스체크 시작 (최대 ${HEALTH_WAIT_ATTEMPTS}회, ${HEALTH_WAIT_SECONDS}초 간격)"
             HEALTH_OK=0
-            for i in $(seq 1 120); do
-              if echo $PW | sudo -S $DOCKER exec "${NEW_CONTAINER}" wget -qO- http://localhost:${APP_PORT}/actuator/health >/dev/null 2>&1; then
+            for i in $(seq 1 ${HEALTH_WAIT_ATTEMPTS}); do
+              STATE=$(echo $PW | sudo -S $DOCKER inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${NEW_CONTAINER}" 2>/dev/null || true)
+              if [ "${STATE}" = "running/healthy" ]; then
                 echo "헬스체크 성공 (시도 ${i})"
                 HEALTH_OK=1
                 break
               fi
-              echo "헬스체크 진행중... (${i}/120)"
-              sleep 1
+              echo "헬스체크 진행중... (${i}/${HEALTH_WAIT_ATTEMPTS}) ${STATE}"
+              sleep ${HEALTH_WAIT_SECONDS}
             done
 
             if [ "${HEALTH_OK}" != "1" ]; then
               echo "[오류] 헬스체크 실패 → 신규 컨테이너 제거, 기존 유지"
-              echo "$PW" | sudo -S $DOCKER logs --tail=200 "${NEW_CONTAINER}"
-              echo $PW | sudo -S $DOCKER rm -f "${NEW_CONTAINER}"
-              exit 1
+              discard_new_container
             fi
 
-            # OLD 슬롯 제거 (트래픽은 이미 NEW로 이동됨)
-            if sudo $DOCKER ps --format '{{.Names}}' | grep -q "^${OLD_CONTAINER}$"; then
-              echo "${OLD_CONTAINER} 제거"
+            # Traefik 이 이벤트를 놓치면(#728) healthy 여도 요청이 안 감 > 새 것만 받는 라우터로 확인
+            ROUTE_OK=0
+            for i in $(seq 1 ${ROUTE_CHECK_ATTEMPTS}); do
+              if curl -fsS -m 5 -o /dev/null -H "Host: ${VERIFY_HOST}" "http://localhost:${TRAEFIK_PORT}/actuator/health"; then
+                echo "Traefik 경유 응답 확인 (시도 ${i})"
+                ROUTE_OK=1
+                break
+              fi
+              sleep ${HEALTH_WAIT_SECONDS}
+            done
+            if [ "${ROUTE_OK}" != "1" ]; then
+              echo "[오류] Traefik 이 새 컨테이너로 보내지 않음 → 신규 컨테이너 제거, 기존 유지"
+              discard_new_container
+            fi
+
+            # OLD 슬롯 정리: drain 표식 > Traefik 제외·처리 중 요청 대기 > 정상 종료 > 제거
+            # 웹소켓(채팅)은 종료 때 끊기고 앱이 새 컨테이너에 다시 연결
+            if echo "${ALL_CONTAINERS}" | grep -qx "${OLD_CONTAINER}"; then
+              OLD_HEALTH=$(echo $PW | sudo -S $DOCKER inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${OLD_CONTAINER}" || true)
+              if [ -n "${OLD_HEALTH}" ]; then
+                echo "${OLD_CONTAINER} drain 후 ${DRAIN_WAIT_SECONDS}초 대기"
+                echo $PW | sudo -S $DOCKER exec "${OLD_CONTAINER}" touch "${DRAIN_MARKER}" || echo "[경고] drain 표식 실패 (배포는 계속)"
+                sleep ${DRAIN_WAIT_SECONDS}
+                STOP_SECONDS=${STOP_GRACE_SECONDS}
+              else
+                STOP_SECONDS=${NO_HEALTHCHECK_STOP_SECONDS}
+              fi
+              echo "${OLD_CONTAINER} 종료(${STOP_SECONDS}초) 후 제거"
+              echo $PW | sudo -S $DOCKER stop -t ${STOP_SECONDS} "${OLD_CONTAINER}" || true
               echo $PW | sudo -S $DOCKER rm -f "${OLD_CONTAINER}"
             fi
 
