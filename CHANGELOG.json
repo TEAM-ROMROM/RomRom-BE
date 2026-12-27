@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-27T16:16:28Z",
-    "currentVersion": "1.6.165",
+    "lastUpdated": "2026-12-27T17:14:58Z",
+    "currentVersion": "1.6.166",
     "projectType": "spring",
-    "totalReleases": 135,
+    "totalReleases": 136,
     "projectTypes": [
       "spring"
     ]
   },
   "releases": [
+    {
+      "version": "1.6.166",
+      "project_type": "spring",
+      "project_types": [
+        "spring"
+      ],
+      "date": "2026-12-27",
+      "pr_number": 953,
+      "raw_summary": "## 릴리스 노트\n\n* **개선**\n  * 서버를 새로 올리는 동안에도 접속이 끊기지 않게 했어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "서버를 새로 올리는 동안에도 접속이 끊기지 않게 했어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.165",
       "project_type": "spring",
