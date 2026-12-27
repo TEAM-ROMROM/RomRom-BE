@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       recover:
-        description: '복구: 서비스 중인 슬롯이 없을 때도 배포 (앱이 죽었거나 재시작 반복)'
+        description: '복구: 서비스 중인 슬롯이 없을 때도 배포 (앱이 죽었거나 재시작 반복). 재부팅 직후면 2~3분 기다린 뒤 실행'
         type: boolean
         default: false
 
