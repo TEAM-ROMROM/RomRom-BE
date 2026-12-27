@@ -133,6 +133,8 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           password: ${{ secrets.SERVER_PASSWORD }}
           port: ${{ secrets.SERVER_PORT }}
+          # 기동 대기·Traefik 확인·drain 합이 기본 10분에 가까움 > 도중 끊김 방지
+          command_timeout: 20m
           script: |
             set -e
             export PATH=$PATH:/usr/local/bin
@@ -173,7 +175,7 @@ jobs:
               STATE=$(echo $PW | sudo -S $DOCKER inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "romrom-back-${SLOT}") \
                 || abort "${SLOT} 상태 조회 실패"
               case "${STATE}" in
-                running/healthy|running/) ;;
+                running/healthy|running/|running/none) ;;
                 *) echo "${SLOT}: ${STATE} (서비스 중 아님)"; continue ;;
               esac
               DRAIN=$(echo $PW | sudo -S $DOCKER exec "romrom-back-${SLOT}" sh -c "if [ -f ${DRAIN_MARKER} ]; then echo drained; else echo clear; fi") \
