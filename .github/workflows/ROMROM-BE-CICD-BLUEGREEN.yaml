@@ -138,6 +138,13 @@ jobs:
             APP_PORT="${{ env.APP_EXPOSE_PORT }}"
             MOUNT_DIR="${{ env.MOUNT_DIR }}"
             PROFILE="${{ env.SPRING_PROFILE }}"
+            # 기동 대기 (최대 180초)
+            HEALTH_WAIT_ATTEMPTS=90
+            HEALTH_WAIT_SECONDS=2
+            # unhealthy 판정(5초 x 3회) + 처리 중 요청
+            DRAIN_WAIT_SECONDS=25
+            # 앱 정상 종료 제한(30초)보다 길게
+            STOP_GRACE_SECONDS=40
 
             echo "이미지 풀: ${IMAGE}"
             echo $PW | sudo -S $DOCKER pull "${IMAGE}"
@@ -162,6 +169,11 @@ jobs:
               echo $PW | sudo -S $DOCKER rm -f "${NEW_CONTAINER}"
             fi
 
+            # drain 표식이 있으면 unhealthy > Traefik 이 새 요청을 보내지 않음
+            DRAIN_MARKER="/tmp/.romrom-drain"
+            HEALTH_CMD="[ -f ${DRAIN_MARKER} ] && exit 1; curl -fsS -o /dev/null http://localhost:${APP_PORT}/actuator/health"
+
+            # healthy 가 된 컨테이너만 Traefik 대상에 들어감 (#951)
             # 재시작 정책 unless-stopped: 비정상 종료·NAS 재부팅 시 자동 복구, 직접 멈춘 컨테이너는 유지 (#852)
             # 직전 슬롯은 아래에서 rm -f로 지우므로 재부팅 뒤 두 슬롯이 함께 뜨지 않음
             echo "${NEW_CONTAINER} 신규 컨테이너 실행"
@@ -169,7 +181,11 @@ jobs:
               --name "${NEW_CONTAINER}" \
               --restart unless-stopped \
               --network traefik-network \
-              --no-healthcheck \
+              --health-cmd "${HEALTH_CMD}" \
+              --health-interval 5s \
+              --health-timeout 3s \
+              --health-retries 3 \
+              --health-start-period 120s \
               -e TZ=Asia/Seoul \
               -e "SPRING_PROFILES_ACTIVE=${PROFILE}" \
               -e "CONTROL_TOWER_EVENT_TOKEN=${{ secrets.CONTROL_TOWER_EVENT_TOKEN }}" \
@@ -193,16 +209,17 @@ jobs:
               "${IMAGE}"
             echo $PW | sudo -S $DOCKER network connect selenium-chrome-network "${NEW_CONTAINER}"
 
-            echo "헬스체크 시작 (최대 120초)"
+            echo "헬스체크 시작 (최대 ${HEALTH_WAIT_ATTEMPTS}회, ${HEALTH_WAIT_SECONDS}초 간격)"
             HEALTH_OK=0
-            for i in $(seq 1 120); do
-              if echo $PW | sudo -S $DOCKER exec "${NEW_CONTAINER}" wget -qO- http://localhost:${APP_PORT}/actuator/health >/dev/null 2>&1; then
+            for i in $(seq 1 ${HEALTH_WAIT_ATTEMPTS}); do
+              STATE=$(echo $PW | sudo -S $DOCKER inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "${NEW_CONTAINER}" 2>/dev/null || true)
+              if [ "${STATE}" = "running/healthy" ]; then
                 echo "헬스체크 성공 (시도 ${i})"
                 HEALTH_OK=1
                 break
               fi
-              echo "헬스체크 진행중... (${i}/120)"
-              sleep 1
+              echo "헬스체크 진행중... (${i}/${HEALTH_WAIT_ATTEMPTS}) ${STATE}"
+              sleep ${HEALTH_WAIT_SECONDS}
             done
 
             if [ "${HEALTH_OK}" != "1" ]; then
@@ -212,9 +229,14 @@ jobs:
               exit 1
             fi
 
-            # OLD 슬롯 제거 (트래픽은 이미 NEW로 이동됨)
-            if sudo $DOCKER ps --format '{{.Names}}' | grep -q "^${OLD_CONTAINER}$"; then
-              echo "${OLD_CONTAINER} 제거"
+            # OLD 슬롯 정리: drain 표식 > Traefik 제외·처리 중 요청 대기 > 정상 종료 > 제거
+            # 웹소켓(채팅)은 종료 때 끊기고 앱이 새 컨테이너에 다시 연결
+            if echo $PW | sudo -S $DOCKER ps --format '{{.Names}}' | grep -q "^${OLD_CONTAINER}$"; then
+              echo "${OLD_CONTAINER} drain 후 ${DRAIN_WAIT_SECONDS}초 대기"
+              echo $PW | sudo -S $DOCKER exec "${OLD_CONTAINER}" touch "${DRAIN_MARKER}" || echo "[경고] drain 표식 실패 (배포는 계속)"
+              sleep ${DRAIN_WAIT_SECONDS}
+              echo "${OLD_CONTAINER} 정상 종료 후 제거"
+              echo $PW | sudo -S $DOCKER stop -t ${STOP_GRACE_SECONDS} "${OLD_CONTAINER}" || true
               echo $PW | sudo -S $DOCKER rm -f "${OLD_CONTAINER}"
             fi
 
