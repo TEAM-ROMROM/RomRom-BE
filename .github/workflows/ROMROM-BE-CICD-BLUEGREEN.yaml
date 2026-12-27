@@ -5,6 +5,11 @@ on:
     branches:
       - deploy
   workflow_dispatch:
+    inputs:
+      recover:
+        description: '복구: 서비스 중인 슬롯이 없을 때도 배포 (앱이 죽었거나 재시작 반복). 재부팅 직후면 2~3분 기다린 뒤 실행'
+        type: boolean
+        default: false
 
 # 배포가 겹치면 두 색 판별이 어긋남 > 취소하지 않고 대기
 concurrency:
@@ -128,6 +133,8 @@ jobs:
     steps:
       - name: Blue-Green 배포
         uses: appleboy/ssh-action@v1.0.3
+        env:
+          IS_RECOVERY: ${{ github.event.inputs.recover }}
         with:
           host: ${{ secrets.SERVER_HOST }}
           username: ${{ secrets.SERVER_USER }}
@@ -135,6 +142,7 @@ jobs:
           port: ${{ secrets.SERVER_PORT }}
           # 기동 대기·Traefik 확인·drain 합이 기본 10분에 가까움 > 도중 끊김 방지
           command_timeout: 20m
+          envs: IS_RECOVERY
           script: |
             set -e
             export PATH=$PATH:/usr/local/bin
@@ -186,8 +194,19 @@ jobs:
             case "${SERVING_SLOTS}" in
               "blue ") OLD_SLOT="blue"; NEW_SLOT="green" ;;
               "green ") OLD_SLOT="green"; NEW_SLOT="blue" ;;
-              "") [ "${EXISTING_COUNT}" = "0" ] || abort "서비스 중인 슬롯이 없음"
-                  OLD_SLOT="green"; NEW_SLOT="blue" ;;
+              "") if [ "${EXISTING_COUNT}" = "0" ]; then
+                    OLD_SLOT="green"; NEW_SLOT="blue"
+                  elif [ "${IS_RECOVERY}" = "true" ]; then
+                    # 서비스 중인 것이 없으므로 지워도 되는 쪽 > 빈 슬롯, 둘 다 있으면 blue 를 새 슬롯으로
+                    if echo "${ALL_CONTAINERS}" | grep -qx "romrom-back-blue" && ! echo "${ALL_CONTAINERS}" | grep -qx "romrom-back-green"; then
+                      OLD_SLOT="blue"; NEW_SLOT="green"
+                    else
+                      OLD_SLOT="green"; NEW_SLOT="blue"
+                    fi
+                    echo "[복구] 서비스 중인 슬롯이 없음 → ${NEW_SLOT} 에 새로 띄움"
+                  else
+                    abort "서비스 중인 슬롯이 없음 (복구하려면 수동 실행에서 recover 선택)"
+                  fi ;;
               *) abort "두 슬롯이 모두 서비스 중" ;;
             esac
 
