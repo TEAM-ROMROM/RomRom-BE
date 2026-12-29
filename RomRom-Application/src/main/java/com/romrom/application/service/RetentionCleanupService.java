@@ -4,6 +4,7 @@ import com.romrom.ai.entity.mongo.AiUsageHistory;
 import com.romrom.chat.entity.mongo.ChatMessage;
 import com.romrom.chat.entity.postgres.ChatRoom;
 import com.romrom.chat.repository.postgres.ChatRoomRepository;
+import com.romrom.chat.service.ChatAppointmentContentFormatter;
 import com.romrom.chat.service.ChatRoomService;
 import com.romrom.common.constant.SystemConfigKeys;
 import com.romrom.common.repository.AdminAuditLogRepository;
@@ -58,6 +59,8 @@ public class RetentionCleanupService {
 
   // 항목별 정리 (하나가 실패해도 나머지는 계속)
   public void cleanupExpiredRecords() {
+    // 좌표·장소명 정리 먼저 (채팅방 아카이브에 지울 글이 옮겨지지 않게, #924)
+    runSafely("chat location", this::clearChatLocations);
     runSafely("chat room", this::cleanupChatRooms);
     runSafely("chat archive", this::cleanupChatArchives);
     runSafely("login history", () -> cleanupMongoRecords("login history", LoginHistory.class, "loginAt",
@@ -67,7 +70,6 @@ public class RetentionCleanupService {
         SystemConfigKeys.RETENTION_AI_USAGE_ENABLED,
         SystemConfigKeys.RETENTION_AI_USAGE_DAYS, DEFAULT_AI_USAGE_DAYS));
     runSafely("admin audit", this::cleanupAdminAuditLogs);
-    runSafely("chat location", this::clearChatLocations);
     runSafely("deleted item location", this::clearDeletedItemLocations);
   }
 
@@ -130,7 +132,7 @@ public class RetentionCleanupService {
     }
   }
 
-  // 채팅 위치 메시지·약속 장소: 보낸 지 보관 기간이 지나면 좌표와 장소명만 비움 (대화는 남김, 처리 중 신고 채팅방 제외)
+  // 채팅 위치 메시지·약속 장소: 보낸 지 보관 기간이 지나면 좌표와 장소명(본문 포함)만 비움 (대화는 남김, 처리 중 신고 채팅방 제외)
   private void clearChatLocations() {
     LocalDateTime threshold =
         expiryThreshold(SystemConfigKeys.RETENTION_CHAT_LOCATION_DAYS, DEFAULT_CHAT_LOCATION_DAYS);
@@ -154,12 +156,23 @@ public class RetentionCleanupService {
     long clearedMessages = mongoTemplate
         .updateMulti(messageQuery, new Update().unset("latitude").unset("longitude"), ChatMessage.class)
         .getModifiedCount();
-    long clearedAppointments = mongoTemplate
-        .updateMulti(appointmentQuery,
-            new Update().unset("appointment.latitude").unset("appointment.longitude").unset("appointment.placeName"),
-            ChatMessage.class)
-        .getModifiedCount();
+    long clearedAppointments = clearAppointmentPlaces(appointmentQuery);
     log.info("[retention] chat location cleared : messages={}, appointments={}", clearedMessages, clearedAppointments);
+  }
+
+  // 약속 1건씩: 좌표·장소명 비움 + 본문의 장소명 제거 (읽은 뒤 본문이 바뀐 건은 다음 실행)
+  private long clearAppointmentPlaces(Query appointmentQuery) {
+    long clearedCount = 0;
+    for (ChatMessage appointmentMessage : mongoTemplate.find(appointmentQuery, ChatMessage.class)) {
+      Query unchangedMessageQuery = Query.query(Criteria.where("_id").is(appointmentMessage.getChatMessageId())
+          .and("content").is(appointmentMessage.getContent()));
+      Update clearPlace = new Update()
+          .unset("appointment.latitude").unset("appointment.longitude").unset("appointment.placeName")
+          .set("content", ChatAppointmentContentFormatter.removePlaceName(
+              appointmentMessage.getContent(), appointmentMessage.getAppointment().getPlaceName()));
+      clearedCount += mongoTemplate.updateFirst(unchangedMessageQuery, clearPlace, ChatMessage.class).getModifiedCount();
+    }
+    return clearedCount;
   }
 
   // 삭제한 물품: 삭제 후 보관 기간이 지나면 거래 희망 장소 좌표만 비움
