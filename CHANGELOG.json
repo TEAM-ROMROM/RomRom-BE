@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-28T01:03:13Z",
-    "currentVersion": "1.6.167",
+    "lastUpdated": "2026-12-29T02:47:09Z",
+    "currentVersion": "1.6.168",
     "projectType": "spring",
-    "totalReleases": 137,
+    "totalReleases": 138,
     "projectTypes": [
       "spring"
     ]
   },
   "releases": [
+    {
+      "version": "1.6.168",
+      "project_type": "spring",
+      "project_types": [
+        "spring"
+      ],
+      "date": "2026-12-29",
+      "pr_number": 957,
+      "raw_summary": "## 릴리스 노트\n\n* **개선**\n  * 보관 기간이 지난 약속 장소를 정리할 때 대화 글에 적힌 장소 이름도 함께 지울 수 있게 준비했어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "보관 기간이 지난 약속 장소를 정리할 때 대화 글에 적힌 장소 이름도 함께 지울 수 있게 준비했어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.167",
       "project_type": "spring",
