@@ -115,6 +115,16 @@ public class Item extends BasePostgresEntity {
   @JsonIgnore
   private LocalDateTime deletedDate;
 
+  // 삭제 표시와 삭제 시각을 함께 기록 (처음 시각 유지, 되살리면 비움)
+  public void setIsDeleted(Boolean isDeleted) {
+    this.isDeleted = isDeleted;
+    if (!Boolean.TRUE.equals(isDeleted)) {
+      deletedDate = null;
+    } else if (deletedDate == null) {
+      deletedDate = LocalDateTime.now();
+    }
+  }
+
   @Enumerated(EnumType.STRING)
   private ItemAdminDeleteReason adminDeleteReason; // 관리자 삭제 사유 카테고리
 
