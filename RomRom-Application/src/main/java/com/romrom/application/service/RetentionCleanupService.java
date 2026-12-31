@@ -6,6 +6,7 @@ import com.romrom.chat.entity.postgres.ChatRoom;
 import com.romrom.chat.repository.postgres.ChatRoomRepository;
 import com.romrom.chat.service.ChatAppointmentContentFormatter;
 import com.romrom.chat.service.ChatRoomService;
+import com.romrom.common.constant.ServiceTimeZone;
 import com.romrom.common.constant.SystemConfigKeys;
 import com.romrom.common.repository.AdminAuditLogRepository;
 import com.romrom.common.service.SystemConfigCacheService;
@@ -13,7 +14,9 @@ import com.romrom.item.repository.postgres.ItemRepository;
 import com.romrom.member.entity.mongo.LoginHistory;
 import com.romrom.report.enums.ReportStatus;
 import com.romrom.report.repository.ChatMessageReportRepository;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -59,6 +62,8 @@ public class RetentionCleanupService {
 
   // 항목별 정리 (하나가 실패해도 나머지는 계속)
   public void cleanupExpiredRecords() {
+    log.info("[retention] deletion start : date={}, isStarted={}",
+        systemConfigCacheService.get(SystemConfigKeys.RETENTION_DELETION_START_DATE), hasDeletionStarted());
     // 좌표·장소명 정리 먼저 (채팅방 아카이브에 지울 글이 옮겨지지 않게, #924)
     runSafely("chat location", this::clearChatLocations);
     runSafely("chat room", this::cleanupChatRooms);
@@ -192,8 +197,24 @@ public class RetentionCleanupService {
     return LocalDateTime.now().minusDays(systemConfigCacheService.getPositiveIntOrDefault(daysKey, defaultDays));
   }
 
+  // 삭제 조건 2개: 시작일 도달, 항목 스위치 켜짐
   private boolean isDeletionEnabled(String enabledKey) {
-    return Boolean.parseBoolean(systemConfigCacheService.getOrDefault(enabledKey, "false"));
+    return hasDeletionStarted()
+        && Boolean.parseBoolean(systemConfigCacheService.getOrDefault(enabledKey, "false"));
+  }
+
+  // 처리방침 시행일 전에는 지우지 않음 (값 없음·형식 오류도 지우지 않음)
+  private boolean hasDeletionStarted() {
+    String startDate = systemConfigCacheService.get(SystemConfigKeys.RETENTION_DELETION_START_DATE);
+    if (startDate == null || startDate.isBlank()) {
+      return false;
+    }
+    try {
+      return !LocalDate.now(ServiceTimeZone.KST_ZONE_ID).isBefore(LocalDate.parse(startDate.trim()));
+    } catch (DateTimeParseException dateParseException) {
+      log.warn("[retention] invalid deletion start date : value={}", startDate);
+      return false;
+    }
   }
 
   private void runSafely(String recordName, CleanupStep step) {
