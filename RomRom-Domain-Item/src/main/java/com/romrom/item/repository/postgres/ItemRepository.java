@@ -22,14 +22,6 @@ public interface ItemRepository extends JpaRepository<Item, UUID>, ItemRepositor
 
   List<Item> findByMemberMemberId(UUID memberId);
 
-  @Modifying
-  @Query("update Item i set i.isDeleted = true, i.deletedDate = local datetime where i.member.memberId = :memberId and i.isDeleted = false")
-  void deleteByMemberMemberId(UUID memberId);
-
-  @Modifying
-  @Query("update Item i set i.isDeleted = true, i.deletedDate = local datetime where i.itemId = :itemId and i.isDeleted = false")
-  void deleteByItemId(UUID itemId);
-
   // 삭제 후 보관 기간이 지났는데 좌표가 남은 물품 수
   @Query("select count(i) from Item i where i.isDeleted = true and i.deletedDate < :threshold and i.location is not null")
   long countExpiredDeletedItemLocations(@Param("threshold") LocalDateTime threshold);
@@ -79,7 +71,9 @@ public interface ItemRepository extends JpaRepository<Item, UUID>, ItemRepositor
   List<Item> findByItemIdInAndIsDeletedFalse(@Param("itemIds") List<UUID> itemIds, @Param("myId") UUID myId);
 
   @Modifying
-  @Query("UPDATE Item i SET i.isDeleted = true WHERE i.member.memberId = :memberId")
+  // 일괄 삭제: setter 를 거치지 않아 시각을 여기서 기록 (이미 삭제된 물품의 시각 유지)
+  @Query("UPDATE Item i SET i.isDeleted = true, i.deletedDate = local datetime "
+      + "WHERE i.member.memberId = :memberId AND i.isDeleted = false")
   void softDeleteAllByMemberId(@Param("memberId") UUID memberId);
 
   @Query("SELECT i.itemId FROM Item i WHERE i.member.memberId = :memberId AND i.isDeleted = false")

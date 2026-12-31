@@ -1,5 +1,6 @@
 package com.romrom.application.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.lenient;
@@ -16,8 +17,17 @@ import com.romrom.common.constant.SystemConfigKeys;
 import com.romrom.common.repository.AdminAuditLogRepository;
 import com.romrom.common.service.SystemConfigCacheService;
 import com.romrom.report.repository.ChatMessageReportRepository;
+import com.romrom.item.dto.ItemRequest;
+import com.romrom.item.entity.postgres.Item;
+import com.romrom.item.repository.postgres.ItemRepository;
+import com.romrom.item.service.ItemService;
+import com.romrom.member.entity.Member;
+import java.lang.reflect.Constructor;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,10 +39,12 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * 보관 기간 정리: 삭제는 스위치가 켜진 항목만, 신고 처리 중인 채팅방 제외 (#884, #885)
@@ -58,8 +70,8 @@ class RetentionCleanupServiceTest {
   void setUp() {
     lenient().when(expiredRoom.getChatRoomId()).thenReturn(expiredRoomId);
     lenient().when(reportedRoom.getChatRoomId()).thenReturn(reportedRoomId);
-    when(chatRoomRepository.findCleanupTargets(any())).thenReturn(List.of(expiredRoom, reportedRoom));
-    when(chatMessageReportRepository.findChatRoomIdsByStatusIn(anySet())).thenReturn(Set.of(reportedRoomId));
+    lenient().when(chatRoomRepository.findCleanupTargets(any())).thenReturn(List.of(expiredRoom, reportedRoom));
+    lenient().when(chatMessageReportRepository.findChatRoomIdsByStatusIn(anySet())).thenReturn(Set.of(reportedRoomId));
     lenient().when(mongoTemplate.count(any(Query.class), any(Class.class))).thenReturn(3L);
     lenient().when(adminAuditLogRepository.countByCreatedDateBefore(any())).thenReturn(3L);
     lenient().when(systemConfigCacheService.getOrDefault(any(), any())).thenReturn("false");
@@ -92,6 +104,59 @@ class RetentionCleanupServiceTest {
     verify(mongoTemplate, never()).remove(any(Query.class), any(Class.class));
     verify(mongoTemplate, never()).updateMulti(any(Query.class), any(Update.class), any(Class.class));
     verify(adminAuditLogRepository, never()).deleteCreatedBefore(any());
+  }
+
+  @Test
+  @DisplayName("회원 삭제와 관리자 삭제는 삭제 시각을 남기고, 살아 있는 물품에는 없다")
+  void 삭제_경로마다_삭제_시각을_남긴다() {
+    Member owner = Member.builder().memberId(UUID.randomUUID()).build();
+    Item itemDeletedByOwner = Item.builder().itemId(UUID.randomUUID()).member(owner).build();
+    Item itemDeletedByAdmin = Item.builder().itemId(UUID.randomUUID()).member(owner).build();
+    assertThat(itemDeletedByOwner.getDeletedDate()).isNull();
+
+    ItemService itemService = createWithMockedDependencies(ItemService.class);
+    when(itemRepositoryOf(itemService).findByItemIdAndIsDeletedFalse(itemDeletedByOwner.getItemId())).thenReturn(Optional.of(itemDeletedByOwner));
+    ItemRequest deleteRequest = new ItemRequest();
+    deleteRequest.setMember(owner);
+    deleteRequest.setItemId(itemDeletedByOwner.getItemId());
+    itemService.deleteItem(deleteRequest);
+    assertThat(itemDeletedByOwner.getDeletedDate()).isNotNull();
+
+    AdminItemDeletionService adminItemDeletionService = createWithMockedDependencies(AdminItemDeletionService.class);
+    when(itemRepositoryOf(adminItemDeletionService).findById(itemDeletedByAdmin.getItemId()))
+        .thenReturn(Optional.of(itemDeletedByAdmin));
+    adminItemDeletionService.deleteItemByAdmin(itemDeletedByAdmin.getItemId(), null, null);
+    assertThat(itemDeletedByAdmin.getDeletedDate()).isNotNull();
+
+    // 다시 삭제해도 처음 시각 유지, 되살리면 비움
+    LocalDateTime firstDeletedDate = itemDeletedByAdmin.getDeletedDate();
+    itemDeletedByAdmin.setIsDeleted(true);
+    assertThat(itemDeletedByAdmin.getDeletedDate()).isEqualTo(firstDeletedDate);
+    itemDeletedByAdmin.setIsDeleted(false);
+    assertThat(itemDeletedByAdmin.getDeletedDate()).isNull();
+  }
+
+  @Test
+  @DisplayName("탈퇴 일괄 삭제 쿼리도 삭제 시각을 남긴다")
+  void 일괄_삭제_쿼리도_삭제_시각을_남긴다() throws Exception {
+    String bulkDeleteQuery = ItemRepository.class.getMethod("softDeleteAllByMemberId", UUID.class)
+        .getAnnotation(org.springframework.data.jpa.repository.Query.class).value();
+
+    assertThat(bulkDeleteQuery).contains("i.deletedDate = local datetime", "i.isDeleted = false");
+  }
+
+  private static <T> T createWithMockedDependencies(Class<T> serviceType) {
+    Constructor<?> constructor = serviceType.getDeclaredConstructors()[0];
+    Object[] mockedDependencies = Arrays.stream(constructor.getParameterTypes()).map(Mockito::mock).toArray();
+    try {
+      return serviceType.cast(constructor.newInstance(mockedDependencies));
+    } catch (ReflectiveOperationException constructionException) {
+      throw new IllegalStateException(constructionException);
+    }
+  }
+
+  private static ItemRepository itemRepositoryOf(Object service) {
+    return (ItemRepository) ReflectionTestUtils.getField(service, "itemRepository");
   }
 
   private static LocalDate today() {
