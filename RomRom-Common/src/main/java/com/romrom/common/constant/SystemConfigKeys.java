@@ -88,6 +88,8 @@ public final class SystemConfigKeys {
   private SystemConfigKeys() {
   }
 
+  // 보관 기간 삭제 시작일 (yyyy-MM-dd, KST 0시부터). 이 날 전·값 없음·형식 오류면 스위치가 켜져 있어도 건수만 기록
+  public static final String RETENTION_DELETION_START_DATE = "retention.deletion-start-date";
   // 보관 기간 정리 배치 (#884, #885): "true" 일 때만 삭제, 꺼짐이면 대상 건수만 로그
   public static final String RETENTION_CHAT_ROOM_ENABLED = "retention.chat-room.enabled";
   // 양쪽이 나간 채팅방 보존 일수
