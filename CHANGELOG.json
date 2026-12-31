@@ -1,14 +1,33 @@
 {
   "metadata": {
-    "lastUpdated": "2026-12-29T02:47:09Z",
-    "currentVersion": "1.6.168",
+    "lastUpdated": "2026-12-31T07:58:07Z",
+    "currentVersion": "1.6.169",
     "projectType": "spring",
-    "totalReleases": 138,
+    "totalReleases": 139,
     "projectTypes": [
       "spring"
     ]
   },
   "releases": [
+    {
+      "version": "1.6.169",
+      "project_type": "spring",
+      "project_types": [
+        "spring"
+      ],
+      "date": "2026-12-31",
+      "pr_number": 960,
+      "raw_summary": "## 릴리스 노트\n\n* **개선**\n  * 보관 기간 삭제는 공지한 날(2027년 1월 22일)부터만 실행되게 했어요",
+      "parsed_changes": {
+        "개선": {
+          "title": "개선",
+          "items": [
+            "보관 기간 삭제는 공지한 날(2027년 1월 22일)부터만 실행되게 했어요"
+          ]
+        }
+      },
+      "parse_method": "markdown"
+    },
     {
       "version": "1.6.168",
       "project_type": "spring",
